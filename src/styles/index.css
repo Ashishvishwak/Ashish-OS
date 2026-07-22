@@ -1,0 +1,80 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===== Ashish OS Design System ===== */
+
+:root {
+  /* Light mode (default) */
+  --bg: #FAFAF9;
+  --surface: #FFFFFF;
+  --border: #E8E6E1;
+  --text: #1C1C1A;
+  --text-muted: #8A8780;
+  --accent: #3D5A45;
+
+  font-family: 'Inter', system-ui, sans-serif;
+  font-feature-settings: 'cv11' 1, 'ss01' 1;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Dark mode */
+.dark {
+  --bg: #111110;
+  --surface: #1A1A19;
+  --border: #2A2A28;
+  --text: #F2F1ED;
+  --text-muted: #8A8780;
+  --accent: #3D5A45;
+}
+
+/* ===== Base resets ===== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+/* ===== Scrollbar ===== */
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* ===== Selection ===== */
+
+::selection {
+  background-color: var(--accent);
+  color: #FFFFFF;
+}
