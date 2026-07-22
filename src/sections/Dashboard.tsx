@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Plus, X, Flame } from 'lucide-react'
+import { Plus, X, Flame, Target } from 'lucide-react'
 import { useStorage } from '../storage/useStorage'
 import Card from '../components/Card'
 import ProgressBar from '../components/ProgressBar'
 import StatChip from '../components/StatChip'
-import type { Task } from '../types'
+import { DEFAULT_GOALS } from './Goals'
+import { DEFAULT_HABITS, calculateStreak, getHabitEmoji } from '../utils/habitUtils'
+import type { Task, Goal, Habit } from '../types'
 
 // ===== Helpers =====
 
@@ -41,27 +43,10 @@ const QUOTES = [
 ]
 
 function getDailyQuote() {
-  // Deterministic quote based on day of year so it stays consistent all day
   const now = new Date()
   const start = new Date(now.getFullYear(), 0, 0)
   const dayOfYear = Math.floor((now.getTime() - start.getTime()) / 86400000)
   return QUOTES[dayOfYear % QUOTES.length]
-}
-
-// ===== Streak data (stored per-habit, editable later in Habits section) =====
-
-interface StreakData {
-  coding: number
-  reading: number
-  gym: number
-  content: number
-}
-
-const DEFAULT_STREAKS: StreakData = {
-  coding: 0,
-  reading: 0,
-  gym: 0,
-  content: 0,
 }
 
 // ===== Component =====
@@ -71,13 +56,16 @@ export default function Dashboard() {
 
   // Persisted state
   const [tasks, setTasks] = useStorage<Task[]>(`tasks-${todayKey}`, [])
-  const [topGoal, setTopGoal] = useStorage<string>('dashboard-top-goal', '')
-  const [streaks] = useStorage<StreakData>('dashboard-streaks', DEFAULT_STREAKS)
+  const [goals] = useStorage<Goal[]>('ashish-os-goals', DEFAULT_GOALS)
+  const [topGoalId, setTopGoalId] = useStorage<string>('ashish-os-top-goal-id', DEFAULT_GOALS[0]?.id || '')
+  const [habits] = useStorage<Habit[]>('ashish-os-habits', DEFAULT_HABITS)
+
+  // Find currently pinned top goal
+  const activeTopGoal = goals.find((g) => g.id === topGoalId) || goals[0]
 
   // Local state
   const [newTaskTitle, setNewTaskTitle] = useState('')
-  const [isEditingGoal, setIsEditingGoal] = useState(false)
-  const [goalDraft, setGoalDraft] = useState(topGoal)
+  const [isSelectingGoal, setIsSelectingGoal] = useState(false)
 
   // Computed
   const completedCount = tasks.filter((t) => t.completed).length
@@ -111,11 +99,6 @@ export default function Dashboard() {
     setTasks((prev) => prev.filter((t) => t.id !== id))
   }
 
-  function saveGoal() {
-    setTopGoal(goalDraft)
-    setIsEditingGoal(false)
-  }
-
   // ===== Render =====
 
   return (
@@ -138,50 +121,52 @@ export default function Dashboard() {
       {/* ── Top-level Goal ── */}
       <Card>
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-text-muted">
-            🎯 Current Top Goal
+          <h3 className="text-xs font-medium uppercase tracking-wide text-text-muted flex items-center gap-1.5">
+            <Target size={14} className="text-accent" /> Current Top Goal
           </h3>
-          {!isEditingGoal && (
-            <button
-              onClick={() => {
-                setGoalDraft(topGoal)
-                setIsEditingGoal(true)
-              }}
-              className="text-xs text-text-muted hover:text-accent transition-colors duration-150"
-            >
-              Edit
-            </button>
-          )}
+          <button
+            onClick={() => setIsSelectingGoal(!isSelectingGoal)}
+            className="text-xs text-text-muted hover:text-accent transition-colors duration-150"
+          >
+            {isSelectingGoal ? 'Done' : 'Change Goal'}
+          </button>
         </div>
-        {isEditingGoal ? (
-          <div className="mt-2 flex gap-2">
-            <input
-              type="text"
-              value={goalDraft}
-              onChange={(e) => setGoalDraft(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && saveGoal()}
-              placeholder="What's your #1 goal right now?"
-              autoFocus
-              className="flex-1 px-3 py-1.5 text-sm bg-bg border border-border rounded-lg
-                         text-text placeholder:text-text-muted/50
-                         focus:outline-none focus:border-accent transition-colors duration-150"
-            />
-            <button
-              onClick={saveGoal}
-              className="px-3 py-1.5 text-xs font-medium bg-accent text-white rounded-lg
-                         hover:opacity-90 transition-opacity duration-150"
+
+        {isSelectingGoal ? (
+          <div className="mt-3 space-y-2">
+            <label className="text-xs text-text-muted">Select goal to feature on Dashboard:</label>
+            <select
+              value={activeTopGoal?.id || ''}
+              onChange={(e) => {
+                setTopGoalId(e.target.value)
+                setIsSelectingGoal(false)
+              }}
+              className="w-full px-3 py-2 text-sm bg-bg border border-border rounded-lg text-text focus:outline-none focus:border-accent"
             >
-              Save
-            </button>
+              {goals.map((g) => (
+                <option key={g.id} value={g.id}>
+                  [{g.year}] {g.title}
+                </option>
+              ))}
+            </select>
           </div>
         ) : (
-          <p className="mt-2 text-base font-medium text-text">
-            {topGoal || (
-              <span className="text-text-muted italic">
-                Click "Edit" to set your top goal
-              </span>
+          <div className="mt-2.5 flex items-center gap-2.5">
+            {activeTopGoal ? (
+              <>
+                <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-accent/10 border border-accent/20 text-accent shrink-0">
+                  {activeTopGoal.year}
+                </span>
+                <p className="text-base font-semibold text-text leading-snug">
+                  {activeTopGoal.title}
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-text-muted italic">
+                No goal selected. Go to Goals section to create one.
+              </p>
             )}
-          </p>
+          </div>
         )}
       </Card>
 
@@ -249,7 +234,7 @@ export default function Dashboard() {
                 {task.title}
               </span>
 
-              {/* Delete button (visible on hover) */}
+              {/* Delete button */}
               <button
                 onClick={() => removeTask(task.id)}
                 className="opacity-0 group-hover:opacity-100 p-0.5 text-text-muted
@@ -300,14 +285,26 @@ export default function Dashboard() {
           </h3>
         </div>
         <div className="flex flex-wrap gap-3">
-          <StatChip emoji="💻" label="Coding" days={streaks.coding} fill={Math.min(streaks.coding / 30, 1)} />
-          <StatChip emoji="📖" label="Reading" days={streaks.reading} fill={Math.min(streaks.reading / 30, 1)} />
-          <StatChip emoji="🏋️" label="Gym" days={streaks.gym} fill={Math.min(streaks.gym / 30, 1)} />
-          <StatChip emoji="📝" label="Content" days={streaks.content} fill={Math.min(streaks.content / 30, 1)} />
+          {habits.map((habit) => {
+            const streak = calculateStreak(habit.completedDates)
+            const emoji = getHabitEmoji(habit.name)
+
+            return (
+              <StatChip
+                key={habit.id}
+                emoji={emoji}
+                label={habit.name}
+                days={streak}
+                fill={Math.min(streak / 30, 1)}
+              />
+            )
+          })}
         </div>
-        <p className="text-[11px] text-text-muted mt-3">
-          Streaks will auto-update from the Habits section once built.
-        </p>
+        {habits.length === 0 && (
+          <p className="text-[11px] text-text-muted mt-1 italic">
+            No active habits. Add habits in the Habits section to track streaks here.
+          </p>
+        )}
       </Card>
 
       {/* ── Daily Quote ── */}

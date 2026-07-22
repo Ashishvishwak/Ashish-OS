@@ -18,8 +18,8 @@ export interface Goal {
 export interface Habit {
   id: string
   name: string
-  /** ISO date strings of completed days */
-  completedDays: string[]
+  /** ISO date strings (YYYY-MM-DD) of completed days */
+  completedDates: string[]
 }
 
 export interface Project {
