@@ -58,13 +58,27 @@ export function calculateStreak(completedDates: string[] = []): number {
 }
 
 /**
- * Default starter habits
+ * Helper to generate recent completed date arrays for realistic initial dummy data
+ */
+function generatePastCompletedDates(daysBackCount: number): string[] {
+  const dates: string[] = []
+  const today = new Date()
+  for (let i = 0; i < daysBackCount; i++) {
+    const d = new Date(today)
+    d.setDate(d.getDate() - i)
+    dates.push(formatDateKey(d))
+  }
+  return dates
+}
+
+/**
+ * Default starter habits pre-populated with active streaks
  */
 export const DEFAULT_HABITS: Habit[] = [
-  { id: 'habit-1', name: 'Coding', completedDates: [] },
-  { id: 'habit-2', name: 'Reading', completedDates: [] },
-  { id: 'habit-3', name: 'Gym', completedDates: [] },
-  { id: 'habit-4', name: 'Content', completedDates: [] },
+  { id: 'habit-1', name: 'Coding', completedDates: generatePastCompletedDates(21) },
+  { id: 'habit-2', name: 'Reading', completedDates: generatePastCompletedDates(14) },
+  { id: 'habit-3', name: 'Gym', completedDates: generatePastCompletedDates(9) },
+  { id: 'habit-4', name: 'Content', completedDates: generatePastCompletedDates(16) },
 ]
 
 /**

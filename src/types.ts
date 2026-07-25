@@ -22,25 +22,35 @@ export interface Habit {
   completedDates: string[]
 }
 
+export interface Topic {
+  id: string
+  name: string
+  progress: number
+  notes: string
+  videos: string
+  projects: string
+  revision: string
+}
+
 export interface Project {
   id: string
   name: string
-  percentComplete: number
-  githubUrl?: string
-  liveUrl?: string
-  notes?: string
-  lessonsLearned?: string
+  progress: number
+  githubUrl: string
+  liveUrl: string
+  notes: string
+  lessons: string
 }
 
 export interface Book {
   id: string
   title: string
-  status: 'not-started' | 'in-progress' | 'finished'
-  percentComplete: number
-  notes?: string
-  quotes?: string
-  summary?: string
-  lessons?: string
+  status: 'Not Started' | 'In Progress' | 'Finished'
+  progress: number
+  notes: string
+  quotes: string
+  summary: string
+  lessons: string
 }
 
 export interface FinanceEntry {

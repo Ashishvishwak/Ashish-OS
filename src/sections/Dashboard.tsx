@@ -49,13 +49,20 @@ function getDailyQuote() {
   return QUOTES[dayOfYear % QUOTES.length]
 }
 
+const DEFAULT_TASKS: Task[] = [
+  { id: 'task-1', title: 'Ship Ashish OS Chrome Extension MVP', completed: true, createdAt: new Date().toISOString() },
+  { id: 'task-2', title: 'Review System Design & Microservices Architecture', completed: true, createdAt: new Date().toISOString() },
+  { id: 'task-3', title: 'Read 25 pages of Atomic Habits', completed: false, createdAt: new Date().toISOString() },
+  { id: 'task-4', title: 'Gym - Upper Body & Core Workout', completed: false, createdAt: new Date().toISOString() },
+]
+
 // ===== Component =====
 
 export default function Dashboard() {
   const todayKey = getTodayKey()
 
   // Persisted state
-  const [tasks, setTasks] = useStorage<Task[]>(`tasks-${todayKey}`, [])
+  const [tasks, setTasks] = useStorage<Task[]>(`tasks-${todayKey}`, DEFAULT_TASKS)
   const [goals] = useStorage<Goal[]>('ashish-os-goals', DEFAULT_GOALS)
   const [topGoalId, setTopGoalId] = useStorage<string>('ashish-os-top-goal-id', DEFAULT_GOALS[0]?.id || '')
   const [habits] = useStorage<Habit[]>('ashish-os-habits', DEFAULT_HABITS)
