@@ -2,8 +2,6 @@ import { useState } from 'react'
 import {
   Plus,
   Trash2,
-  ChevronDown,
-  ChevronUp,
   FolderKanban,
   Github,
   Globe,
@@ -13,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useStorage } from '../storage/useStorage'
 import Card from '../components/Card'
+import ExpandableCard from '../components/ExpandableCard'
 import ProgressBar from '../components/ProgressBar'
 import type { Project } from '../types'
 
@@ -52,11 +51,11 @@ export const DEFAULT_PROJECTS: Project[] = [
 
 export default function Projects() {
   const [projects, setProjects] = useStorage<Project[]>('projects', DEFAULT_PROJECTS)
-  const [expandedProjectId, setExpandedProjectId] = useState<string | null>(DEFAULT_PROJECTS[0]?.id || null)
+  const [expandedProjectId, setExpandedProjectId] = useState<string | null>(
+    DEFAULT_PROJECTS[0]?.id || null
+  )
   const [newProjectName, setNewProjectName] = useState('')
   const [showAddForm, setShowAddForm] = useState(false)
-
-  // ── Handlers ──
 
   function toggleExpand(id: string) {
     setExpandedProjectId((prev) => (prev === id ? null : id))
@@ -64,7 +63,6 @@ export default function Projects() {
 
   function handleAddProject(nameOverride?: string) {
     const name = (nameOverride || newProjectName).trim() || 'Untitled Project'
-
     const newProject: Project = {
       id: generateId(),
       name,
@@ -74,11 +72,10 @@ export default function Projects() {
       notes: '',
       lessons: '',
     }
-
     setProjects((prev) => [...prev, newProject])
     setNewProjectName('')
     setShowAddForm(false)
-    setExpandedProjectId(newProject.id) // Auto-expand for immediate editing
+    setExpandedProjectId(newProject.id)
   }
 
   function handleDeleteProject(id: string) {
@@ -86,17 +83,10 @@ export default function Projects() {
     if (expandedProjectId === id) setExpandedProjectId(null)
   }
 
-  function handleFieldChange<K extends keyof Project>(
-    id: string,
-    field: K,
-    value: Project[K]
-  ) {
-    setProjects((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, [field]: value } : p))
-    )
+  function handleFieldChange<K extends keyof Project>(id: string, field: K, value: Project[K]) {
+    setProjects((prev) => prev.map((p) => (p.id === id ? { ...p, [field]: value } : p)))
   }
 
-  // Summary stats
   const totalProjects = projects.length
   const completedProjects = projects.filter((p) => p.progress === 100).length
   const avgProgress =
@@ -114,7 +104,6 @@ export default function Projects() {
             Track development progress, repositories, live deployments, and lessons.
           </p>
         </div>
-
         <button
           onClick={() => handleAddProject()}
           className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium bg-accent text-white rounded-lg hover:opacity-90 transition-opacity"
@@ -180,201 +169,163 @@ export default function Projects() {
 
       {/* Project Cards List */}
       <div className="space-y-4">
-        {projects.map((project) => {
-          const isExpanded = expandedProjectId === project.id
-
-          return (
-            <Card key={project.id} className="space-y-4">
-              {/* Project Header Row */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3 flex-1 min-w-0">
-                  <button
-                    onClick={() => toggleExpand(project.id)}
-                    className="p-1.5 rounded-lg bg-bg border border-border hover:border-accent text-text-muted hover:text-accent transition-colors shrink-0"
+        {projects.map((project) => (
+          <ExpandableCard
+            key={project.id}
+            isExpanded={expandedProjectId === project.id}
+            onToggle={() => toggleExpand(project.id)}
+            header={
+              <input
+                type="text"
+                value={project.name}
+                onChange={(e) => handleFieldChange(project.id, 'name', e.target.value)}
+                placeholder="Project Name..."
+                className="text-base font-semibold text-text bg-transparent hover:bg-bg/50 focus:bg-bg border border-transparent focus:border-border rounded px-2 py-1 transition-colors w-full focus:outline-none"
+              />
+            }
+            controls={
+              <div className="flex items-center gap-3">
+                {/* Quick links */}
+                {project.githubUrl && (
+                  <a
+                    href={project.githubUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="GitHub Repository"
+                    className="p-1.5 text-text-muted hover:text-accent hover:bg-bg rounded-lg transition-colors"
                   >
-                    {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                  </button>
-
+                    <Github size={16} />
+                  </a>
+                )}
+                {project.liveUrl && (
+                  <a
+                    href={project.liveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Live Deployment"
+                    className="p-1.5 text-text-muted hover:text-accent hover:bg-bg rounded-lg transition-colors"
+                  >
+                    <Globe size={16} />
+                  </a>
+                )}
+                {/* Progress */}
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={project.progress}
+                  onChange={(e) =>
+                    handleFieldChange(project.id, 'progress', Number(e.target.value))
+                  }
+                  className="w-24 accent-accent cursor-pointer"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={project.progress}
+                  onChange={(e) =>
+                    handleFieldChange(
+                      project.id,
+                      'progress',
+                      Math.min(100, Math.max(0, Number(e.target.value)))
+                    )
+                  }
+                  className="w-14 px-2 py-1 text-xs text-right font-semibold tabular-nums bg-bg border border-border rounded-lg text-text focus:outline-none focus:border-accent"
+                />
+                <span className="text-xs font-medium text-text-muted">%</span>
+                <button
+                  onClick={() => handleDeleteProject(project.id)}
+                  title="Delete Project"
+                  className="p-1.5 text-text-muted hover:text-red-400 hover:bg-bg rounded-lg transition-colors"
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            }
+            preview={<ProgressBar value={project.progress} />}
+          >
+            {/* Links Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wide text-text-muted mb-1 flex items-center gap-1.5">
+                  <Github size={12} /> GitHub Repository URL
+                </label>
+                <div className="flex gap-2">
                   <input
-                    type="text"
-                    value={project.name}
-                    onChange={(e) =>
-                      handleFieldChange(project.id, 'name', e.target.value)
-                    }
-                    placeholder="Project Name..."
-                    className="text-base font-semibold text-text bg-transparent hover:bg-bg/50 focus:bg-bg border border-transparent focus:border-border rounded px-2 py-1 transition-colors flex-1 min-w-0 focus:outline-none"
+                    type="url"
+                    placeholder="https://github.com/username/repo"
+                    value={project.githubUrl}
+                    onChange={(e) => handleFieldChange(project.id, 'githubUrl', e.target.value)}
+                    className="flex-1 px-3 py-1.5 text-xs bg-bg border border-border rounded-lg text-text focus:outline-none focus:border-accent"
                   />
-                </div>
-
-                {/* Right Actions & External Links */}
-                <div className="flex items-center gap-3 shrink-0">
-                  {/* Quick Links */}
                   {project.githubUrl && (
                     <a
                       href={project.githubUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      title="GitHub Repository"
-                      className="p-1.5 text-text-muted hover:text-accent hover:bg-bg rounded-lg transition-colors"
+                      className="px-2.5 py-1.5 text-xs bg-accent/10 border border-accent/20 text-accent rounded-lg hover:bg-accent hover:text-white transition-colors flex items-center gap-1 shrink-0"
                     >
-                      <Github size={16} />
+                      <ExternalLink size={12} /> Open
                     </a>
                   )}
-
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wide text-text-muted mb-1 flex items-center gap-1.5">
+                  <Globe size={12} /> Live Deployment URL
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    placeholder="https://myproject.vercel.app"
+                    value={project.liveUrl}
+                    onChange={(e) => handleFieldChange(project.id, 'liveUrl', e.target.value)}
+                    className="flex-1 px-3 py-1.5 text-xs bg-bg border border-border rounded-lg text-text focus:outline-none focus:border-accent"
+                  />
                   {project.liveUrl && (
                     <a
                       href={project.liveUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      title="Live Deployment"
-                      className="p-1.5 text-text-muted hover:text-accent hover:bg-bg rounded-lg transition-colors"
+                      className="px-2.5 py-1.5 text-xs bg-accent/10 border border-accent/20 text-accent rounded-lg hover:bg-accent hover:text-white transition-colors flex items-center gap-1 shrink-0"
                     >
-                      <Globe size={16} />
+                      <ExternalLink size={12} /> Open
                     </a>
                   )}
-
-                  {/* Progress Controls */}
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={project.progress}
-                      onChange={(e) =>
-                        handleFieldChange(
-                          project.id,
-                          'progress',
-                          Number(e.target.value)
-                        )
-                      }
-                      className="w-24 accent-accent cursor-pointer"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={project.progress}
-                      onChange={(e) =>
-                        handleFieldChange(
-                          project.id,
-                          'progress',
-                          Math.min(100, Math.max(0, Number(e.target.value)))
-                        )
-                      }
-                      className="w-14 px-2 py-1 text-xs text-right font-semibold tabular-nums bg-bg border border-border rounded-lg text-text focus:outline-none focus:border-accent"
-                    />
-                    <span className="text-xs font-medium text-text-muted">%</span>
-                  </div>
-
-                  <button
-                    onClick={() => handleDeleteProject(project.id)}
-                    title="Delete Project"
-                    className="p-1.5 text-text-muted hover:text-red-400 hover:bg-bg rounded-lg transition-colors"
-                  >
-                    <Trash2 size={15} />
-                  </button>
                 </div>
               </div>
+            </div>
 
-              {/* Progress bar under header */}
-              <ProgressBar value={project.progress} />
+            {/* Notes */}
+            <div className="mb-4">
+              <label className="block text-[11px] font-semibold uppercase tracking-wide text-text-muted mb-1 flex items-center gap-1.5">
+                <FileText size={12} /> Project Notes & Architecture Roadmap
+              </label>
+              <textarea
+                rows={4}
+                value={project.notes}
+                onChange={(e) => handleFieldChange(project.id, 'notes', e.target.value)}
+                placeholder="Architecture, API endpoints, feature TODOs..."
+                className="w-full px-3 py-2 text-sm bg-bg border border-border rounded-lg text-text placeholder:text-text-muted/50 focus:outline-none focus:border-accent transition-colors font-mono"
+              />
+            </div>
 
-              {/* Expanded Edit Details */}
-              {isExpanded && (
-                <div className="pt-4 border-t border-border space-y-4">
-                  {/* Links Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-text-muted mb-1 flex items-center gap-1.5">
-                        <Github size={12} /> GitHub Repository URL
-                      </label>
-                      <div className="flex gap-2">
-                        <input
-                          type="url"
-                          placeholder="https://github.com/username/repo"
-                          value={project.githubUrl}
-                          onChange={(e) =>
-                            handleFieldChange(project.id, 'githubUrl', e.target.value)
-                          }
-                          className="flex-1 px-3 py-1.5 text-xs bg-bg border border-border rounded-lg text-text focus:outline-none focus:border-accent"
-                        />
-                        {project.githubUrl && (
-                          <a
-                            href={project.githubUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-2.5 py-1.5 text-xs bg-accent/10 border border-accent/20 text-accent rounded-lg hover:bg-accent hover:text-white transition-colors flex items-center gap-1 shrink-0"
-                          >
-                            <ExternalLink size={12} /> Open
-                          </a>
-                        )}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-text-muted mb-1 flex items-center gap-1.5">
-                        <Globe size={12} /> Live Deployment URL
-                      </label>
-                      <div className="flex gap-2">
-                        <input
-                          type="url"
-                          placeholder="https://myproject.vercel.app"
-                          value={project.liveUrl}
-                          onChange={(e) =>
-                            handleFieldChange(project.id, 'liveUrl', e.target.value)
-                          }
-                          className="flex-1 px-3 py-1.5 text-xs bg-bg border border-border rounded-lg text-text focus:outline-none focus:border-accent"
-                        />
-                        {project.liveUrl && (
-                          <a
-                            href={project.liveUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-2.5 py-1.5 text-xs bg-accent/10 border border-accent/20 text-accent rounded-lg hover:bg-accent hover:text-white transition-colors flex items-center gap-1 shrink-0"
-                          >
-                            <ExternalLink size={12} /> Open
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Notes Field */}
-                  <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-text-muted mb-1 flex items-center gap-1.5">
-                      <FileText size={12} /> Project Notes & Architecture Roadmap
-                    </label>
-                    <textarea
-                      rows={4}
-                      value={project.notes}
-                      onChange={(e) =>
-                        handleFieldChange(project.id, 'notes', e.target.value)
-                      }
-                      placeholder="Architecture, API endpoints, feature TODOs..."
-                      className="w-full px-3 py-2 text-sm bg-bg border border-border rounded-lg text-text placeholder:text-text-muted/50 focus:outline-none focus:border-accent transition-colors font-mono"
-                    />
-                  </div>
-
-                  {/* Lessons Learned Field */}
-                  <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-text-muted mb-1 flex items-center gap-1.5">
-                      <BookOpen size={12} /> Lessons Learned & Retrospective
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={project.lessons}
-                      onChange={(e) =>
-                        handleFieldChange(project.id, 'lessons', e.target.value)
-                      }
-                      placeholder="What worked well? What mistakes to avoid next time?"
-                      className="w-full px-3 py-2 text-sm bg-bg border border-border rounded-lg text-text placeholder:text-text-muted/50 focus:outline-none focus:border-accent transition-colors font-mono"
-                    />
-                  </div>
-                </div>
-              )}
-            </Card>
-          )
-        })}
+            {/* Lessons */}
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-wide text-text-muted mb-1 flex items-center gap-1.5">
+                <BookOpen size={12} /> Lessons Learned & Retrospective
+              </label>
+              <textarea
+                rows={3}
+                value={project.lessons}
+                onChange={(e) => handleFieldChange(project.id, 'lessons', e.target.value)}
+                placeholder="What worked well? What mistakes to avoid next time?"
+                className="w-full px-3 py-2 text-sm bg-bg border border-border rounded-lg text-text placeholder:text-text-muted/50 focus:outline-none focus:border-accent transition-colors font-mono"
+              />
+            </div>
+          </ExpandableCard>
+        ))}
 
         {/* Inviting Empty State */}
         {projects.length === 0 && (

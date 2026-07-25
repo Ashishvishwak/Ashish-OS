@@ -2,8 +2,6 @@ import { useState } from 'react'
 import {
   Plus,
   Trash2,
-  ChevronDown,
-  ChevronUp,
   BookOpen,
   Quote,
   FileText,
@@ -14,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useStorage } from '../storage/useStorage'
 import Card from '../components/Card'
+import ExpandableCard from '../components/ExpandableCard'
 import ProgressBar from '../components/ProgressBar'
 import type { Book } from '../types'
 
@@ -73,6 +72,13 @@ export const DEFAULT_BOOKS: Book[] = [
   },
 ]
 
+const SUBTABS: { id: BookSubTab; label: string; icon: React.ElementType }[] = [
+  { id: 'notes', label: 'Notes', icon: FileText },
+  { id: 'quotes', label: 'Quotes', icon: Quote },
+  { id: 'summary', label: 'Summary', icon: BookOpen },
+  { id: 'lessons', label: 'Lessons', icon: Lightbulb },
+]
+
 export default function Reading() {
   const [books, setBooks] = useStorage<Book[]>('books', DEFAULT_BOOKS)
   const [expandedBookId, setExpandedBookId] = useState<string | null>(DEFAULT_BOOKS[0]?.id || null)
@@ -80,15 +86,12 @@ export default function Reading() {
   const [newBookTitle, setNewBookTitle] = useState('')
   const [showAddForm, setShowAddForm] = useState(false)
 
-  // ── Handlers ──
-
   function toggleExpand(id: string) {
     setExpandedBookId((prev) => (prev === id ? null : id))
   }
 
   function handleAddBook(titleOverride?: string) {
     const title = (titleOverride || newBookTitle).trim() || 'Untitled Book'
-
     const newBook: Book = {
       id: generateId(),
       title,
@@ -99,11 +102,10 @@ export default function Reading() {
       summary: '',
       lessons: '',
     }
-
     setBooks((prev) => [...prev, newBook])
     setNewBookTitle('')
     setShowAddForm(false)
-    setExpandedBookId(newBook.id) // Auto-expand for immediate editing
+    setExpandedBookId(newBook.id)
   }
 
   function handleDeleteBook(id: string) {
@@ -111,23 +113,16 @@ export default function Reading() {
     if (expandedBookId === id) setExpandedBookId(null)
   }
 
-  function handleFieldChange<K extends keyof Book>(
-    id: string,
-    field: K,
-    value: Book[K]
-  ) {
+  function handleFieldChange<K extends keyof Book>(id: string, field: K, value: Book[K]) {
     setBooks((prev) =>
       prev.map((b) => {
         if (b.id !== id) return b
         const updated = { ...b, [field]: value }
-
-        // Adjust progress if status changes
         if (field === 'status') {
           if (value === 'Finished') updated.progress = 100
           else if (value === 'Not Started') updated.progress = 0
           else if (value === 'In Progress' && updated.progress === 100) updated.progress = 50
         }
-
         return updated
       })
     )
@@ -137,7 +132,6 @@ export default function Reading() {
     setActiveTabMap((prev) => ({ ...prev, [bookId]: tab }))
   }
 
-  // Summary stats
   const totalBooks = books.length
   const finishedCount = books.filter((b) => b.status === 'Finished').length
   const inProgressCount = books.filter((b) => b.status === 'In Progress').length
@@ -152,7 +146,6 @@ export default function Reading() {
             Track books, takeaways, key quotes, and reading progress.
           </p>
         </div>
-
         <button
           onClick={() => handleAddBook()}
           className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium bg-accent text-white rounded-lg hover:opacity-90 transition-opacity"
@@ -212,7 +205,6 @@ export default function Reading() {
               </p>
             </div>
           </div>
-
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full bg-accent text-white">
               <CheckCircle2 size={12} /> {finishedCount}/{totalBooks} Read
@@ -230,39 +222,26 @@ export default function Reading() {
           const urls = extractUrls(currentContent)
 
           return (
-            <Card key={book.id} className="space-y-4">
-              {/* Header Row */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3 flex-1 min-w-0">
-                  <button
-                    onClick={() => toggleExpand(book.id)}
-                    className="p-1.5 rounded-lg bg-bg border border-border hover:border-accent text-text-muted hover:text-accent transition-colors shrink-0"
-                  >
-                    {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                  </button>
-
-                  <input
-                    type="text"
-                    value={book.title}
-                    onChange={(e) =>
-                      handleFieldChange(book.id, 'title', e.target.value)
-                    }
-                    placeholder="Book Title..."
-                    className="text-base font-semibold text-text bg-transparent hover:bg-bg/50 focus:bg-bg border border-transparent focus:border-border rounded px-2 py-1 transition-colors flex-1 min-w-0 focus:outline-none"
-                  />
-                </div>
-
-                {/* Status & Controls */}
-                <div className="flex items-center gap-3 shrink-0 flex-wrap">
-                  {/* Status Dropdown / Badge */}
+            <ExpandableCard
+              key={book.id}
+              isExpanded={isExpanded}
+              onToggle={() => toggleExpand(book.id)}
+              header={
+                <input
+                  type="text"
+                  value={book.title}
+                  onChange={(e) => handleFieldChange(book.id, 'title', e.target.value)}
+                  placeholder="Book Title..."
+                  className="text-base font-semibold text-text bg-transparent hover:bg-bg/50 focus:bg-bg border border-transparent focus:border-border rounded px-2 py-1 transition-colors w-full focus:outline-none"
+                />
+              }
+              controls={
+                <div className="flex items-center gap-3 flex-wrap">
+                  {/* Status Badge Select */}
                   <select
                     value={book.status}
                     onChange={(e) =>
-                      handleFieldChange(
-                        book.id,
-                        'status',
-                        e.target.value as Book['status']
-                      )
+                      handleFieldChange(book.id, 'status', e.target.value as Book['status'])
                     }
                     className={`
                       px-2.5 py-1 text-xs font-semibold rounded-full border transition-colors cursor-pointer focus:outline-none
@@ -275,18 +254,12 @@ export default function Reading() {
                       }
                     `}
                   >
-                    <option value="Not Started" className="bg-surface text-text">
-                      Not Started
-                    </option>
-                    <option value="In Progress" className="bg-surface text-text">
-                      In Progress
-                    </option>
-                    <option value="Finished" className="bg-surface text-text">
-                      Finished
-                    </option>
+                    <option value="Not Started" className="bg-surface text-text">Not Started</option>
+                    <option value="In Progress" className="bg-surface text-text">In Progress</option>
+                    <option value="Finished" className="bg-surface text-text">Finished</option>
                   </select>
 
-                  {/* Progress Controls (shown only when In Progress) */}
+                  {/* Progress Controls (In Progress only) */}
                   {book.status === 'In Progress' && (
                     <div className="flex items-center gap-2">
                       <input
@@ -295,11 +268,7 @@ export default function Reading() {
                         max={100}
                         value={book.progress}
                         onChange={(e) =>
-                          handleFieldChange(
-                            book.id,
-                            'progress',
-                            Number(e.target.value)
-                          )
+                          handleFieldChange(book.id, 'progress', Number(e.target.value))
                         }
                         className="w-24 accent-accent cursor-pointer"
                       />
@@ -329,88 +298,73 @@ export default function Reading() {
                     <Trash2 size={15} />
                   </button>
                 </div>
+              }
+              preview={
+                book.status === 'In Progress' ? (
+                  <ProgressBar value={book.progress} label={`${book.progress}%`} />
+                ) : undefined
+              }
+            >
+              {/* Sub-tab Navigation */}
+              <div className="flex flex-wrap gap-2 border-b border-border pb-2 mb-3">
+                {SUBTABS.map((tab) => {
+                  const Icon = tab.icon
+                  const isActive = activeSubTab === tab.id
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setSubTab(book.id, tab.id)}
+                      className={`
+                        flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150
+                        ${
+                          isActive
+                            ? 'bg-accent text-white shadow-sm'
+                            : 'bg-bg text-text-muted hover:text-text hover:bg-surface border border-border'
+                        }
+                      `}
+                    >
+                      <Icon size={14} />
+                      <span>{tab.label}</span>
+                    </button>
+                  )
+                })}
               </div>
 
-              {/* Progress Bar under header (shown only when In Progress) */}
-              {book.status === 'In Progress' && (
-                <ProgressBar value={book.progress} label={`${book.progress}%`} />
-              )}
-
-              {/* Expanded Sub-tabs Section */}
-              {isExpanded && (
-                <div className="pt-3 border-t border-border space-y-3">
-                  {/* Tab Navigation Buttons */}
-                  <div className="flex flex-wrap gap-2 border-b border-border pb-2">
-                    {[
-                      { id: 'notes' as BookSubTab, label: 'Notes', icon: FileText },
-                      { id: 'quotes' as BookSubTab, label: 'Quotes', icon: Quote },
-                      { id: 'summary' as BookSubTab, label: 'Summary', icon: BookOpen },
-                      { id: 'lessons' as BookSubTab, label: 'Lessons', icon: Lightbulb },
-                    ].map((tab) => {
-                      const Icon = tab.icon
-                      const isActive = activeSubTab === tab.id
-                      return (
-                        <button
-                          key={tab.id}
-                          onClick={() => setSubTab(book.id, tab.id)}
-                          className={`
-                            flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150
-                            ${
-                              isActive
-                                ? 'bg-accent text-white shadow-sm'
-                                : 'bg-bg text-text-muted hover:text-text hover:bg-surface border border-border'
-                            }
-                          `}
-                        >
-                          <Icon size={14} />
-                          <span>{tab.label}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-
-                  {/* Sub-tab Content Area */}
-                  <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-wide text-text-muted mb-1.5">
-                      {activeSubTab.toUpperCase()} ({book.title})
-                    </label>
-
-                    {/* Detected Clickable Links Bar */}
-                    {urls.length > 0 && (
-                      <div className="mb-2 space-y-1 bg-accent/5 border border-accent/20 rounded-lg p-2.5">
-                        <span className="text-[11px] font-semibold text-accent uppercase tracking-wide flex items-center gap-1.5 mb-1.5">
-                          <ExternalLink size={12} /> Clickable Links ({urls.length})
-                        </span>
-                        <div className="flex flex-wrap gap-2">
-                          {urls.map((url) => (
-                            <a
-                              key={url}
-                              href={url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium bg-surface border border-border hover:border-accent text-accent rounded-md transition-colors truncate max-w-full"
-                            >
-                              <ExternalLink size={12} className="shrink-0" />
-                              <span className="truncate">{url}</span>
-                            </a>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <textarea
-                      rows={5}
-                      value={currentContent}
-                      onChange={(e) =>
-                        handleFieldChange(book.id, activeSubTab, e.target.value)
-                      }
-                      placeholder={`Add ${activeSubTab} for ${book.title}... (auto-saved)`}
-                      className="w-full px-3 py-2.5 text-sm bg-bg border border-border rounded-lg text-text placeholder:text-text-muted/50 focus:outline-none focus:border-accent transition-colors font-mono"
-                    />
+              {/* Detected Links */}
+              {urls.length > 0 && (
+                <div className="mb-2 space-y-1 bg-accent/5 border border-accent/20 rounded-lg p-2.5">
+                  <span className="text-[11px] font-semibold text-accent uppercase tracking-wide flex items-center gap-1.5 mb-1.5">
+                    <ExternalLink size={12} /> Clickable Links ({urls.length})
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {urls.map((url) => (
+                      <a
+                        key={url}
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium bg-surface border border-border hover:border-accent text-accent rounded-md transition-colors truncate max-w-full"
+                      >
+                        <ExternalLink size={12} className="shrink-0" />
+                        <span className="truncate">{url}</span>
+                      </a>
+                    ))}
                   </div>
                 </div>
               )}
-            </Card>
+
+              {/* Textarea */}
+              <label className="block text-[11px] font-medium uppercase tracking-wide text-text-muted mb-1.5">
+                {activeSubTab.toUpperCase()} ({book.title})
+              </label>
+              <textarea
+                rows={5}
+                value={currentContent}
+                onChange={(e) => handleFieldChange(book.id, activeSubTab, e.target.value)}
+                placeholder={`Add ${activeSubTab} for ${book.title}... (auto-saved)`}
+                className="w-full px-3 py-2.5 text-sm bg-bg border border-border rounded-lg text-text placeholder:text-text-muted/50 focus:outline-none focus:border-accent transition-colors font-mono"
+              />
+            </ExpandableCard>
           )
         })}
 

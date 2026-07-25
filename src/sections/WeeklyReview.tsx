@@ -8,12 +8,11 @@ import {
   Trophy,
   AlertTriangle,
   Save,
-  ChevronDown,
-  ChevronUp,
   CalendarDays,
 } from 'lucide-react'
 import { useStorage } from '../storage/useStorage'
 import Card from '../components/Card'
+import ExpandableCard from '../components/ExpandableCard'
 import type { WeeklyReviewEntry } from '../types'
 
 // ── Helpers ──
@@ -275,61 +274,44 @@ export default function WeeklyReview() {
             Past Reviews ({pastEntries.length})
           </h3>
 
-          {pastEntries.map((entry) => {
-            const isExpanded = expandedId === entry.id
-
-            return (
-              <Card key={entry.id} className="space-y-0 overflow-hidden">
-                {/* Collapsed Row */}
-                <button
-                  onClick={() => setExpandedId((prev) => (prev === entry.id ? null : entry.id))}
-                  className="w-full flex items-center justify-between gap-4 text-left group"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="p-1.5 rounded-lg bg-bg border border-border group-hover:border-accent text-text-muted group-hover:text-accent transition-colors">
-                      {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                    </span>
-                    <div>
-                      <span className="text-sm font-semibold text-text">
-                        {entry.weekKey}
-                      </span>
-                      <p className="text-xs text-text-muted mt-0.5">
-                        {formatWeekLabel(entry.weekKey)}
+          {pastEntries.map((entry) => (
+            <ExpandableCard
+              key={entry.id}
+              isExpanded={expandedId === entry.id}
+              onToggle={() => setExpandedId((prev) => (prev === entry.id ? null : entry.id))}
+              header={
+                <div>
+                  <span className="text-sm font-semibold text-text">{entry.weekKey}</span>
+                  <p className="text-xs text-text-muted mt-0.5">{formatWeekLabel(entry.weekKey)}</p>
+                </div>
+              }
+              controls={
+                entry.biggestWin && expandedId !== entry.id ? (
+                  <p className="text-xs text-text-muted truncate max-w-[240px] italic hidden sm:block">
+                    🏆 {entry.biggestWin.split('\n')[0]}
+                  </p>
+                ) : undefined
+              }
+            >
+              <div className="space-y-4">
+                {QUESTIONS.map(({ field, label, icon }) => {
+                  const value = entry[field]
+                  if (!value) return null
+                  return (
+                    <div key={field}>
+                      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-muted mb-1">
+                        {icon}
+                        {label}
+                      </p>
+                      <p className="text-sm text-text leading-relaxed whitespace-pre-wrap bg-bg rounded-lg px-3 py-2.5 border border-border">
+                        {value}
                       </p>
                     </div>
-                  </div>
-
-                  {/* Preview of biggest win */}
-                  {entry.biggestWin && !isExpanded && (
-                    <p className="text-xs text-text-muted truncate max-w-[240px] italic hidden sm:block">
-                      🏆 {entry.biggestWin.split('\n')[0]}
-                    </p>
-                  )}
-                </button>
-
-                {/* Expanded Answers */}
-                {isExpanded && (
-                  <div className="mt-4 pt-4 border-t border-border space-y-4">
-                    {QUESTIONS.map(({ field, label, icon }) => {
-                      const value = entry[field]
-                      if (!value) return null
-                      return (
-                        <div key={field}>
-                          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-muted mb-1">
-                            {icon}
-                            {label}
-                          </p>
-                          <p className="text-sm text-text leading-relaxed whitespace-pre-wrap bg-bg rounded-lg px-3 py-2.5 border border-border">
-                            {value}
-                          </p>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </Card>
-            )
-          })}
+                  )
+                })}
+              </div>
+            </ExpandableCard>
+          ))}
         </div>
       )}
 

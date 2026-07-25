@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Sidebar, { type SectionId } from './components/Sidebar'
 
 // ── Section components ──
@@ -25,9 +25,33 @@ const SECTIONS: Record<SectionId, React.ComponentType> = {
   settings: SettingsSection,
 }
 
+function getSystemPreference(): 'light' | 'dark' {
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
 function App() {
   const [activeSection, setActiveSection] = useState<SectionId>('dashboard')
   const ActiveComponent = SECTIONS[activeSection]
+
+  // Apply persisted theme on first mount (before Settings component mounts)
+  useEffect(() => {
+    const isChromeAvailable =
+      typeof chrome !== 'undefined' &&
+      typeof chrome.storage !== 'undefined' &&
+      typeof chrome.storage.local?.get === 'function'
+
+    if (isChromeAvailable) {
+      chrome.storage.local.get(['ashish-os-theme'], (result) => {
+        const mode: 'light' | 'dark' | 'system' = result['ashish-os-theme'] ?? 'light'
+        const resolved = mode === 'system' ? getSystemPreference() : mode
+        if (resolved === 'dark') {
+          document.documentElement.classList.add('dark')
+        } else {
+          document.documentElement.classList.remove('dark')
+        }
+      })
+    }
+  }, [])
 
   return (
     <div className="flex h-screen w-screen bg-bg">
