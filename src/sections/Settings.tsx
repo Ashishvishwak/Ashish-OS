@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Moon, Sun, Monitor, User, Plus, Trash2, Tag } from 'lucide-react'
+import { Moon, Sun, Monitor, User, Plus, Trash2, Tag, RotateCcw, Database } from 'lucide-react'
 import { useStorage } from '../storage/useStorage'
 import Card from '../components/Card'
+import { clearActivityData } from '../utils/activitySeed'
 import type { CategoryRule, ActivityCategory } from '../types'
 
 type ThemeMode = 'light' | 'dark' | 'system'
@@ -50,6 +51,7 @@ export default function SettingsSection() {
   const [rules, setRules] = useStorage<CategoryRule[]>('categoryRules', DEFAULT_RULES)
   const [newPattern, setNewPattern] = useState('')
   const [newCategory, setNewCategory] = useState<ActivityCategory>('Focus')
+  const [resetStatus, setResetStatus] = useState<'idle' | 'confirm' | 'done'>('idle')
 
   function handleAddRule(e: React.FormEvent) {
     e.preventDefault()
@@ -70,6 +72,16 @@ export default function SettingsSection() {
 
   function handleCategoryChange(id: string, category: ActivityCategory) {
     setRules((prev) => prev.map((r) => (r.id === id ? { ...r, category } : r)))
+  }
+
+  async function handleReset() {
+    if (resetStatus === 'idle') {
+      setResetStatus('confirm')
+      return
+    }
+    await clearActivityData()
+    setResetStatus('done')
+    setTimeout(() => setResetStatus('idle'), 3000)
   }
 
   // Apply on mount and whenever themeMode changes
@@ -279,6 +291,54 @@ export default function SettingsSection() {
               </div>
             ))}
           </div>
+        )}
+      </Card>
+
+      {/* Data & Privacy Card */}
+      <Card>
+        <h3 className="text-xs font-medium uppercase tracking-wide text-text-muted mb-1 flex items-center gap-1.5">
+          <Database size={13} /> Data &amp; Privacy
+        </h3>
+        <p className="text-[11px] text-text-muted mb-4">
+          All data is stored locally on your device via <code className="font-mono">chrome.storage.local</code> and never leaves your browser.
+        </p>
+
+        <div className="flex items-center justify-between gap-4 p-3 bg-bg rounded-lg border border-border">
+          <div>
+            <p className="text-sm font-medium text-text">Reset Activity Data</p>
+            <p className="text-[11px] text-text-muted mt-0.5">
+              Clears all tracked activity history and demo seed data. Real tracking restarts automatically.
+            </p>
+          </div>
+
+          {resetStatus === 'done' ? (
+            <span className="text-xs font-medium text-accent flex items-center gap-1.5 shrink-0">
+              <RotateCcw size={13} /> Cleared!
+            </span>
+          ) : (
+            <button
+              id="reset-activity-data-btn"
+              onClick={() => void handleReset()}
+              className={`
+                shrink-0 inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg
+                transition-all duration-150
+                ${
+                  resetStatus === 'confirm'
+                    ? 'bg-red-500 text-white hover:bg-red-600'
+                    : 'bg-bg border border-border text-text-muted hover:border-red-400 hover:text-red-400'
+                }
+              `}
+            >
+              <RotateCcw size={13} />
+              {resetStatus === 'confirm' ? 'Confirm Reset' : 'Reset Demo Data'}
+            </button>
+          )}
+        </div>
+
+        {resetStatus === 'confirm' && (
+          <p className="text-[11px] text-red-400 mt-2">
+            Click again to confirm — this will delete all activity-* records from storage.
+          </p>
         )}
       </Card>
 

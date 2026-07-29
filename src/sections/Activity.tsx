@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Activity, Clock, Globe, BarChart2, TrendingUp } from 'lucide-react'
 import Card from '../components/Card'
+import { seedDemoActivity } from '../utils/activitySeed'
 import type { DailyActivity, ActivityEntry, ActivityCategory } from '../types'
 
 // ─── Design tokens ───────────────────────────────────────────────────────────
@@ -148,7 +149,8 @@ export default function ActivitySection() {
       })
     }
 
-    load()
+    // Seed demo data for any day that has no real tracking yet, then load
+    seedDemoActivity().then(load).catch(load)
 
     // Refresh every 60 s so the view stays live
     const interval = setInterval(load, 60_000)
