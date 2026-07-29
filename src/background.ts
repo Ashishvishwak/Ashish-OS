@@ -14,6 +14,9 @@
  *   Key: `categoryRules`         → CategoryRule[]
  *
  * Types are re-declared inline so this file has zero React/Vite imports.
+ *
+ * DEBUGGING: open chrome://extensions → Ashish OS → "Service worker" link
+ * to see all console output from this file.
  */
 
 // ─── Local type declarations (mirrors src/types.ts) ──────────────────────────
@@ -47,6 +50,8 @@ let chromeFocused = true
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+const TAG = '[AshishOS BG]'
+
 /** Returns today's date as YYYY-MM-DD in local time. */
 function todayKey(): string {
   const d = new Date()
@@ -71,8 +76,8 @@ function domainFromUrl(url: string | undefined): string | null {
 /**
  * Resolve a domain against the stored CategoryRules.
  * Matching priority (first match wins):
- *   1. Exact match:   "github.com"  matches "github.com"
- *   2. Suffix wildcard: "*.notion.so" matches "api.notion.so" and "notion.so"
+ *   1. Exact match:      "github.com"  matches "github.com"
+ *   2. Suffix wildcard:  "*.notion.so" matches "api.notion.so" and "notion.so"
  * Falls back to 'Uncategorized' if no rule matches.
  */
 async function resolveCategory(domain: string): Promise<ActivityCategory> {
@@ -85,20 +90,18 @@ async function resolveCategory(domain: string): Promise<ActivityCategory> {
       const host = domain.toLowerCase()
 
       if (pattern.startsWith('*.')) {
-        // Wildcard: *.example.com matches example.com and sub.example.com
         const base = pattern.slice(2)
         if (host === base || host.endsWith('.' + base)) {
           return rule.category
         }
       } else {
-        // Exact match
         if (host === pattern) {
           return rule.category
         }
       }
     }
-  } catch {
-    // Storage unavailable — fall through to Uncategorized
+  } catch (err) {
+    console.error(TAG, 'resolveCategory error:', err)
   }
 
   return 'Uncategorized'
@@ -109,28 +112,38 @@ async function resolveCategory(domain: string): Promise<ActivityCategory> {
  */
 async function refreshCurrentDomain(): Promise<void> {
   if (!chromeFocused) {
+    if (currentDomain !== null) {
+      console.log(TAG, 'Chrome lost focus — pausing tracking')
+    }
     currentDomain = null
     return
   }
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
-    currentDomain = tab ? domainFromUrl(tab.url) : null
-  } catch {
+    const domain = tab ? domainFromUrl(tab.url) : null
+    if (domain !== currentDomain) {
+      console.log(TAG, `Active domain changed: "${currentDomain}" → "${domain}"`)
+    }
+    currentDomain = domain
+  } catch (err) {
+    console.error(TAG, 'refreshCurrentDomain error:', err)
     currentDomain = null
   }
 }
 
 /**
- * Add 1 minute to today's DailyActivity for `domain`, with category resolved
- * from the user's rules. If the domain already has an entry, update its minutes
- * AND its category (in case the user changed a rule since last tick).
+ * Add 1 minute to today's DailyActivity for `domain`.
+ * Reads existing record, updates or appends the entry, then writes back.
+ * NOTE: demo-seeded entries for this domain will be updated in-place —
+ * real tracking always writes on top of seed data.
  */
 async function accumulateMinute(domain: string): Promise<void> {
   const category = await resolveCategory(domain)
-  const key = `activity-${todayKey()}`
+  const dateKey = todayKey()
+  const storageKey = `activity-${dateKey}`
 
-  const result = await chrome.storage.local.get(key)
-  const existing: DailyActivity = result[key] ?? { date: todayKey(), entries: [] }
+  const result = await chrome.storage.local.get(storageKey)
+  const existing: DailyActivity = result[storageKey] ?? { date: dateKey, entries: [] }
 
   const entryIndex = existing.entries.findIndex((e) => e.domain === domain)
   if (entryIndex >= 0) {
@@ -140,7 +153,14 @@ async function accumulateMinute(domain: string): Promise<void> {
     existing.entries.push({ domain, minutes: 1, category })
   }
 
-  await chrome.storage.local.set({ [key]: existing })
+  await chrome.storage.local.set({ [storageKey]: existing })
+
+  // ── Diagnostic log — visible in chrome://extensions SW console ──
+  const totalForDomain = existing.entries.find((e) => e.domain === domain)?.minutes ?? 1
+  console.log(
+    TAG,
+    `✅ +1 min → ${domain} (${category}) | today total: ${totalForDomain} min | key: ${storageKey}`
+  )
 }
 
 // ─── Alarm tick ───────────────────────────────────────────────────────────────
@@ -149,38 +169,68 @@ const ALARM_NAME = 'ashish-os-activity-tick'
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name !== ALARM_NAME) return
+
+  console.log(
+    TAG,
+    `⏰ Alarm fired | domain: "${currentDomain}" | focused: ${chromeFocused}`
+  )
+
   if (currentDomain && chromeFocused) {
-    accumulateMinute(currentDomain).catch(console.error)
+    accumulateMinute(currentDomain).catch((err) =>
+      console.error(TAG, 'accumulateMinute error:', err)
+    )
+  } else {
+    console.log(TAG, 'Skipping tick — no domain tracked or Chrome unfocused')
   }
 })
 
 // ─── Tab / Window event listeners ────────────────────────────────────────────
 
 chrome.tabs.onActivated.addListener(() => {
-  refreshCurrentDomain().catch(console.error)
+  refreshCurrentDomain().catch((err) =>
+    console.error(TAG, 'onActivated error:', err)
+  )
 })
 
 chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
   if (changeInfo.status === 'complete' && tab.active) {
-    currentDomain = domainFromUrl(tab.url)
+    const domain = domainFromUrl(tab.url)
+    if (domain !== currentDomain) {
+      console.log(TAG, `Tab navigated: "${currentDomain}" → "${domain}"`)
+    }
+    currentDomain = domain
   }
 })
 
 chrome.windows.onFocusChanged.addListener((windowId) => {
+  const hadFocus = chromeFocused
   chromeFocused = windowId !== chrome.windows.WINDOW_ID_NONE
-  refreshCurrentDomain().catch(console.error)
+  if (hadFocus !== chromeFocused) {
+    console.log(TAG, `Window focus: ${chromeFocused ? 'gained' : 'lost'}`)
+  }
+  refreshCurrentDomain().catch((err) =>
+    console.error(TAG, 'onFocusChanged error:', err)
+  )
 })
 
 // ─── Startup ──────────────────────────────────────────────────────────────────
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
+  console.log(TAG, `onInstalled (reason: ${details.reason}) — creating alarm`)
   chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 })
 })
 
-chrome.alarms.get(ALARM_NAME, (alarm) => {
-  if (!alarm) {
+// Also ensure alarm exists on every SW startup (SW can restart without onInstalled)
+chrome.alarms.getAll((alarms) => {
+  const exists = alarms.some((a) => a.name === ALARM_NAME)
+  console.log(TAG, `SW startup | alarm exists: ${exists} | known alarms: [${alarms.map((a) => a.name).join(', ')}]`)
+  if (!exists) {
+    console.log(TAG, 'Alarm missing — creating now')
     chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 })
   }
 })
 
-refreshCurrentDomain().catch(console.error)
+console.log(TAG, '🚀 Service worker started — seeding initial domain state')
+refreshCurrentDomain().catch((err) =>
+  console.error(TAG, 'Initial refreshCurrentDomain error:', err)
+)
