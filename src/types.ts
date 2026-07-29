@@ -73,3 +73,43 @@ export interface WeeklyReviewEntry {
   biggestMistake: string
   createdAt: string
 }
+
+// ── Activity Tracking (background service worker) ──
+
+/** The four possible categories for a tracked domain. */
+export type ActivityCategory = 'Focus' | 'Learning' | 'Timepass' | 'Uncategorized'
+
+/**
+ * A single user-defined mapping from a domain pattern to a category.
+ * Pattern matching: exact hostname OR a suffix wildcard (e.g. "*.notion.so").
+ * Stored in chrome.storage.local under key `categoryRules`.
+ */
+export interface CategoryRule {
+  id: string
+  /** Domain or pattern, e.g. "github.com" or "*.udemy.com" */
+  pattern: string
+  category: ActivityCategory
+}
+
+/**
+ * One domain's accumulated time for a single day.
+ */
+export interface ActivityEntry {
+  /** Hostname only, e.g. "github.com" */
+  domain: string
+  /** Total minutes tracked on this domain today */
+  minutes: number
+  /** Category resolved from CategoryRules at the time of recording */
+  category: ActivityCategory
+}
+
+/**
+ * All activity for a single calendar day.
+ * Stored in chrome.storage.local under key `activity-YYYY-MM-DD`.
+ */
+export interface DailyActivity {
+  /** ISO date string, e.g. "2026-07-29" */
+  date: string
+  entries: ActivityEntry[]
+}
+

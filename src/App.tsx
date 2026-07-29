@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react'
 import Sidebar, { type SectionId } from './components/Sidebar'
+import Onboarding from './components/Onboarding'
+import { useStorage } from './storage/useStorage'
 
 // ── Section components ──
 import Dashboard from './sections/Dashboard'
+import ActivitySection from './sections/Activity'
 import Goals from './sections/Goals'
 import Habits from './sections/Habits'
 import Learning from './sections/Learning'
@@ -15,6 +18,7 @@ import SettingsSection from './sections/Settings'
 // ── Section registry ──
 const SECTIONS: Record<SectionId, React.ComponentType> = {
   dashboard: Dashboard,
+  activity: ActivitySection,
   goals: Goals,
   habits: Habits,
   learning: Learning,
@@ -31,6 +35,7 @@ function getSystemPreference(): 'light' | 'dark' {
 
 function App() {
   const [activeSection, setActiveSection] = useState<SectionId>('dashboard')
+  const [userName, setUserName] = useStorage<string>('userName', '')
   const ActiveComponent = SECTIONS[activeSection]
 
   // Apply persisted theme on first mount (before Settings component mounts)
@@ -52,6 +57,11 @@ function App() {
       })
     }
   }, [])
+
+  // Show onboarding until a name is stored
+  if (!userName) {
+    return <Onboarding onComplete={(name) => setUserName(name)} />
+  }
 
   return (
     <div className="flex h-screen w-screen bg-bg">

@@ -3,7 +3,11 @@
   "name": "Ashish OS",
   "description": "Your personal productivity dashboard — every new tab becomes your command center.",
   "version": "1.0.0",
-  "permissions": ["storage"],
+  "permissions": ["storage", "tabs", "alarms"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
   "chrome_url_overrides": {
     "newtab": "index.html"
   },

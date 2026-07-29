@@ -66,6 +66,7 @@ export default function Dashboard() {
   const [goals] = useStorage<Goal[]>('ashish-os-goals', DEFAULT_GOALS)
   const [topGoalId, setTopGoalId] = useStorage<string>('ashish-os-top-goal-id', DEFAULT_GOALS[0]?.id || '')
   const [habits] = useStorage<Habit[]>('ashish-os-habits', DEFAULT_HABITS)
+  const [userName] = useStorage<string>('userName', '')
 
   // Find currently pinned top goal
   const activeTopGoal = goals.find((g) => g.id === topGoalId) || goals[0]
@@ -113,7 +114,7 @@ export default function Dashboard() {
       {/* ── Greeting ── */}
       <div>
         <h2 className="text-2xl font-semibold text-text">
-          {greeting}, <span className="text-accent">Ashish</span> 👋
+          {greeting}, <span className="text-accent">{userName || 'there'}</span> 👋
         </h2>
         <p className="text-sm text-text-muted mt-1">
           {new Date().toLocaleDateString('en-IN', {

@@ -1,5 +1,6 @@
 import {
   LayoutDashboard,
+  Activity,
   Target,
   CalendarCheck,
   GraduationCap,
@@ -15,6 +16,7 @@ import {
 
 export type SectionId =
   | 'dashboard'
+  | 'activity'
   | 'goals'
   | 'habits'
   | 'learning'
@@ -31,15 +33,16 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'goals', label: 'Goals', icon: Target },
-  { id: 'habits', label: 'Habits', icon: CalendarCheck },
-  { id: 'learning', label: 'Learning', icon: GraduationCap },
-  { id: 'projects', label: 'Projects', icon: FolderKanban },
-  { id: 'reading', label: 'Reading', icon: BookOpen },
-  { id: 'finance', label: 'Finance', icon: Wallet },
+  { id: 'dashboard',   label: 'Dashboard',    icon: LayoutDashboard },
+  { id: 'activity',    label: 'Activity',     icon: Activity },
+  { id: 'goals',       label: 'Goals',        icon: Target },
+  { id: 'habits',      label: 'Habits',       icon: CalendarCheck },
+  { id: 'learning',    label: 'Learning',     icon: GraduationCap },
+  { id: 'projects',    label: 'Projects',     icon: FolderKanban },
+  { id: 'reading',     label: 'Reading',      icon: BookOpen },
+  { id: 'finance',     label: 'Finance',      icon: Wallet },
   { id: 'weekly-review', label: 'Weekly Review', icon: ClipboardList },
-  { id: 'settings', label: 'Settings', icon: Settings },
+  { id: 'settings',   label: 'Settings',     icon: Settings },
 ]
 
 // ===== Component =====

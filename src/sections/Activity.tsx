@@ -1,0 +1,424 @@
+import { useEffect, useState } from 'react'
+import { Activity, Clock, Globe, BarChart2, TrendingUp } from 'lucide-react'
+import Card from '../components/Card'
+import type { DailyActivity, ActivityEntry, ActivityCategory } from '../types'
+
+// ─── Design tokens ───────────────────────────────────────────────────────────
+
+/**
+ * Each category gets its own slice of the sage green palette.
+ * bg = the bar fill, text = label colour, label = display string.
+ */
+const CATEGORY_CONFIG: Record<
+  ActivityCategory,
+  { bg: string; text: string; label: string }
+> = {
+  Focus:         { bg: 'bg-accent',         text: 'text-accent',         label: 'Focus' },
+  Learning:      { bg: 'bg-accent/60',      text: 'text-accent',         label: 'Learning' },
+  Timepass:      { bg: 'bg-accent/30',      text: 'text-accent/80',      label: 'Timepass' },
+  Uncategorized: { bg: 'bg-border',         text: 'text-text-muted',     label: 'Other' },
+}
+
+const CATEGORY_ORDER: ActivityCategory[] = ['Focus', 'Learning', 'Timepass', 'Uncategorized']
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function todayKey(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** Return the last N day-keys (today last). */
+function lastNDayKeys(n: number): string[] {
+  const keys: string[] = []
+  const now = new Date()
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(now)
+    d.setDate(d.getDate() - i)
+    keys.push(
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    )
+  }
+  return keys
+}
+
+/** Format a YYYY-MM-DD key into a short label like "Mon 28" */
+function formatDayLabel(key: string): string {
+  const [y, m, d] = key.split('-').map(Number)
+  const date = new Date(y, m - 1, d)
+  const day = date.toLocaleDateString('en-US', { weekday: 'short' })
+  return `${day} ${d}`
+}
+
+function formatMinutes(mins: number): string {
+  if (mins < 60) return `${mins}m`
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return m === 0 ? `${h}h` : `${h}h ${m}m`
+}
+
+/** Sum minutes per category across an entry array. */
+function sumByCategory(entries: ActivityEntry[]): Record<ActivityCategory, number> {
+  const totals: Record<ActivityCategory, number> = {
+    Focus: 0, Learning: 0, Timepass: 0, Uncategorized: 0,
+  }
+  for (const e of entries) {
+    totals[e.category] = (totals[e.category] ?? 0) + e.minutes
+  }
+  return totals
+}
+
+// ─── Sub-components ───────────────────────────────────────────────────────────
+
+interface StackedBarProps {
+  totals: Record<ActivityCategory, number>
+  totalMins: number
+  /** If true, show minute labels inside segments; if false, mini bar only */
+  showLabels?: boolean
+}
+
+function StackedBar({ totals, totalMins, showLabels = false }: StackedBarProps) {
+  if (totalMins === 0) {
+    return (
+      <div className="h-6 rounded-full bg-border/40 w-full" title="No data" />
+    )
+  }
+
+  return (
+    <div className="flex h-6 w-full rounded-full overflow-hidden gap-px">
+      {CATEGORY_ORDER.map((cat) => {
+        const mins = totals[cat]
+        if (mins === 0) return null
+        const pct = (mins / totalMins) * 100
+        const cfg = CATEGORY_CONFIG[cat]
+        return (
+          <div
+            key={cat}
+            style={{ width: `${pct}%` }}
+            className={`${cfg.bg} flex items-center justify-center transition-all duration-300`}
+            title={`${cfg.label}: ${formatMinutes(mins)} (${Math.round(pct)}%)`}
+          >
+            {showLabels && pct > 10 && (
+              <span className="text-[10px] font-semibold text-white/90 px-1 truncate select-none">
+                {Math.round(pct)}%
+              </span>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+
+export default function ActivitySection() {
+  // Raw storage reads — we read directly from chrome.storage.local since
+  // useStorage is designed for single-key reads and we need 7 keys at once.
+  const [weekData, setWeekData] = useState<Record<string, DailyActivity>>({})
+  const [isLoading, setIsLoading] = useState(true)
+
+  const dayKeys = lastNDayKeys(7)
+  const storageKeys = dayKeys.map((k) => `activity-${k}`)
+  const today = todayKey()
+  const todayStorageKey = `activity-${today}`
+
+  useEffect(() => {
+    function load() {
+      const isChromeAvailable =
+        typeof chrome !== 'undefined' &&
+        typeof chrome.storage !== 'undefined' &&
+        typeof chrome.storage.local?.get === 'function'
+
+      if (!isChromeAvailable) {
+        setIsLoading(false)
+        return
+      }
+
+      chrome.storage.local.get(storageKeys, (result) => {
+        const parsed: Record<string, DailyActivity> = {}
+        for (const key of storageKeys) {
+          const dateKey = key.replace('activity-', '')
+          if (result[key]) {
+            parsed[dateKey] = result[key] as DailyActivity
+          }
+        }
+        setWeekData(parsed)
+        setIsLoading(false)
+      })
+    }
+
+    load()
+
+    // Refresh every 60 s so the view stays live
+    const interval = setInterval(load, 60_000)
+    return () => clearInterval(interval)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayStorageKey])
+
+  // ── Today's data ──────────────────────────────────────────────────────────
+  const todayActivity = weekData[today]
+  const todayEntries: ActivityEntry[] = todayActivity?.entries ?? []
+  const todayTotals = sumByCategory(todayEntries)
+  const todayTotal = todayEntries.reduce((s, e) => s + e.minutes, 0)
+
+  // Top domains sorted by minutes desc
+  const topDomains = [...todayEntries]
+    .sort((a, b) => b.minutes - a.minutes)
+    .slice(0, 10)
+
+  // ── 7-day data ────────────────────────────────────────────────────────────
+  const weekMaxMins = dayKeys.reduce((max, dk) => {
+    const entries = weekData[dk]?.entries ?? []
+    const total = entries.reduce((s, e) => s + e.minutes, 0)
+    return Math.max(max, total)
+  }, 1) // guard against div-by-zero
+
+  return (
+    <div className="space-y-6">
+      {/* ── Header ── */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-semibold text-text">Activity Tracker</h2>
+          <p className="text-sm text-text-muted mt-1">
+            How you spent your browser time — tracked automatically in the background.
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 text-xs text-text-muted">
+          <Activity size={14} className="text-accent" />
+          <span>Live · updates every minute</span>
+        </div>
+      </div>
+
+      {/* ── Legend ── */}
+      <div className="flex flex-wrap gap-3">
+        {CATEGORY_ORDER.map((cat) => {
+          const cfg = CATEGORY_CONFIG[cat]
+          return (
+            <span key={cat} className="flex items-center gap-1.5 text-xs text-text-muted">
+              <span className={`w-3 h-3 rounded-sm ${cfg.bg}`} />
+              {cfg.label}
+            </span>
+          )
+        })}
+      </div>
+
+      {/* ── Today's Breakdown ── */}
+      <Card>
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Clock size={16} className="text-accent" />
+            <h3 className="text-xs font-medium uppercase tracking-wide text-text-muted">
+              Today's Breakdown
+            </h3>
+          </div>
+          <span className="text-xs font-semibold tabular-nums text-text">
+            {formatMinutes(todayTotal)} total
+          </span>
+        </div>
+
+        {isLoading ? (
+          <div className="h-6 rounded-full bg-border/40 animate-pulse" />
+        ) : (
+          <StackedBar totals={todayTotals} totalMins={todayTotal} showLabels />
+        )}
+
+        {/* Category stats row */}
+        {!isLoading && todayTotal > 0 && (
+          <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {CATEGORY_ORDER.map((cat) => {
+              const mins = todayTotals[cat]
+              if (mins === 0) return null
+              const pct = Math.round((mins / todayTotal) * 100)
+              const cfg = CATEGORY_CONFIG[cat]
+              return (
+                <div key={cat} className="flex flex-col gap-1 px-3 py-2.5 bg-bg rounded-lg border border-border">
+                  <span className={`text-[11px] font-semibold uppercase tracking-wide ${cfg.text}`}>
+                    {cfg.label}
+                  </span>
+                  <span className="text-base font-bold tabular-nums text-text">
+                    {formatMinutes(mins)}
+                  </span>
+                  <span className="text-[11px] text-text-muted">{pct}% of today</span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {!isLoading && todayTotal === 0 && (
+          <p className="text-sm text-text-muted text-center py-6 italic">
+            No activity recorded yet today. Browse a while and come back!
+          </p>
+        )}
+      </Card>
+
+      {/* ── Top Domains Today ── */}
+      <Card>
+        <div className="flex items-center gap-2 mb-4">
+          <Globe size={16} className="text-accent" />
+          <h3 className="text-xs font-medium uppercase tracking-wide text-text-muted">
+            Top Domains Today
+          </h3>
+        </div>
+
+        {isLoading ? (
+          <div className="space-y-2">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="h-7 rounded bg-border/30 animate-pulse" />
+            ))}
+          </div>
+        ) : topDomains.length === 0 ? (
+          <p className="text-sm text-text-muted italic">No domains tracked yet today.</p>
+        ) : (
+          <div className="space-y-2">
+            {topDomains.map((entry) => {
+              const pct = todayTotal > 0 ? (entry.minutes / todayTotal) * 100 : 0
+              const cfg = CATEGORY_CONFIG[entry.category]
+              return (
+                <div key={entry.domain} className="flex items-center gap-3">
+                  {/* Category colour dot */}
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${cfg.bg}`} />
+
+                  {/* Domain name */}
+                  <span className="text-sm text-text font-medium truncate flex-1 min-w-0">
+                    {entry.domain}
+                  </span>
+
+                  {/* Inline progress bar */}
+                  <div className="w-28 h-1.5 bg-border/50 rounded-full overflow-hidden shrink-0">
+                    <div
+                      className={`h-full rounded-full ${cfg.bg} transition-all duration-300`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+
+                  {/* Time + category badge */}
+                  <span className="text-xs tabular-nums text-text-muted w-12 text-right shrink-0">
+                    {formatMinutes(entry.minutes)}
+                  </span>
+                  <span
+                    className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border hidden sm:inline ${cfg.bg}/20 ${cfg.text} border-current/20`}
+                  >
+                    {cfg.label}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </Card>
+
+      {/* ── 7-Day History ── */}
+      <Card>
+        <div className="flex items-center gap-2 mb-5">
+          <TrendingUp size={16} className="text-accent" />
+          <h3 className="text-xs font-medium uppercase tracking-wide text-text-muted">
+            7-Day History
+          </h3>
+          <BarChart2 size={14} className="text-text-muted ml-auto" />
+        </div>
+
+        {isLoading ? (
+          <div className="flex items-end gap-2 h-24">
+            {[...Array(7)].map((_, i) => (
+              <div
+                key={i}
+                className="flex-1 bg-border/30 rounded-t animate-pulse"
+                style={{ height: `${30 + i * 10}%` }}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-end gap-1.5">
+            {dayKeys.map((dk) => {
+              const entries = weekData[dk]?.entries ?? []
+              const total = entries.reduce((s, e) => s + e.minutes, 0)
+              const totals = sumByCategory(entries)
+              const heightPct = (total / weekMaxMins) * 100
+              const isToday = dk === today
+              const label = formatDayLabel(dk)
+
+              return (
+                <div key={dk} className="flex-1 flex flex-col items-center gap-1.5">
+                  {/* Stacked bar column */}
+                  <div
+                    className="w-full relative group"
+                    style={{ height: '80px' }}
+                    title={`${label}: ${formatMinutes(total)}`}
+                  >
+                    {/* Tooltip on hover */}
+                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex flex-col items-center z-10 pointer-events-none">
+                      <div className="bg-surface border border-border rounded-lg px-2.5 py-1.5 text-[11px] text-text shadow-sm whitespace-nowrap">
+                        <span className="font-semibold">{label}</span>
+                        <br />
+                        {total === 0
+                          ? 'No data'
+                          : CATEGORY_ORDER.filter((c) => totals[c] > 0).map((c) => (
+                              <span key={c} className="block">
+                                {CATEGORY_CONFIG[c].label}: {formatMinutes(totals[c])}
+                              </span>
+                            ))}
+                      </div>
+                      <div className="w-1.5 h-1.5 bg-border rotate-45 -mt-1" />
+                    </div>
+
+                    {/* Bar itself — fills from bottom */}
+                    <div
+                      className="absolute bottom-0 left-0 right-0 rounded-t overflow-hidden transition-all duration-500"
+                      style={{ height: total === 0 ? '4px' : `${heightPct}%` }}
+                    >
+                      {total === 0 ? (
+                        <div className="h-full bg-border/30 rounded-t" />
+                      ) : (
+                        <div className="h-full flex flex-col-reverse">
+                          {CATEGORY_ORDER.map((cat) => {
+                            const mins = totals[cat]
+                            if (mins === 0) return null
+                            const pct = (mins / total) * 100
+                            return (
+                              <div
+                                key={cat}
+                                style={{ height: `${pct}%` }}
+                                className={`w-full ${CATEGORY_CONFIG[cat].bg}`}
+                              />
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Day label */}
+                  <span
+                    className={`text-[10px] font-medium text-center leading-tight ${
+                      isToday ? 'text-accent font-semibold' : 'text-text-muted'
+                    }`}
+                  >
+                    {isToday ? 'Today' : label.split(' ')[0]}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {/* Week total */}
+        {!isLoading && (
+          <div className="mt-4 pt-4 border-t border-border flex justify-between text-xs text-text-muted">
+            <span>7-day total</span>
+            <span className="font-semibold text-text tabular-nums">
+              {formatMinutes(
+                dayKeys.reduce(
+                  (s, dk) =>
+                    s + (weekData[dk]?.entries ?? []).reduce((es, e) => es + e.minutes, 0),
+                  0
+                )
+              )}
+            </span>
+          </div>
+        )}
+      </Card>
+    </div>
+  )
+}
