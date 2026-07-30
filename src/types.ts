@@ -113,3 +113,5 @@ export interface DailyActivity {
   entries: ActivityEntry[]
 }
 
+/** Theme preference stored in Settings. */
+export type ThemeMode = 'light' | 'dark' | 'system'

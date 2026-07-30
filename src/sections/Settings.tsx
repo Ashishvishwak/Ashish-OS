@@ -1,32 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Moon, Sun, Monitor, User, Plus, Trash2, Tag, RotateCcw, Database } from 'lucide-react'
+import { Moon, Sun, Monitor, User, RotateCcw, Database, Tag } from 'lucide-react'
 import { useStorage } from '../storage/useStorage'
 import Card from '../components/Card'
+import CategoryRulesManager from '../components/CategoryRulesManager'
 import { clearActivityData } from '../utils/activitySeed'
-import type { CategoryRule, ActivityCategory } from '../types'
+import type { ThemeMode } from '../types'
 
-type ThemeMode = 'light' | 'dark' | 'system'
-
-const CATEGORIES: ActivityCategory[] = ['Focus', 'Learning', 'Timepass']
-
-const CATEGORY_COLORS: Record<ActivityCategory, string> = {
-  Focus:        'bg-blue-500/10 text-blue-500 border-blue-500/20',
-  Learning:     'bg-accent/10 text-accent border-accent/20',
-  Timepass:     'bg-orange-400/10 text-orange-400 border-orange-400/20',
-  Uncategorized:'bg-border/40 text-text-muted border-border',
-}
-
-const DEFAULT_RULES: CategoryRule[] = [
-  { id: 'r1', pattern: 'github.com',    category: 'Focus' },
-  { id: 'r2', pattern: 'stackoverflow.com', category: 'Focus' },
-  { id: 'r3', pattern: '*.udemy.com',   category: 'Learning' },
-  { id: 'r4', pattern: 'youtube.com',   category: 'Timepass' },
-  { id: 'r5', pattern: 'twitter.com',   category: 'Timepass' },
-]
-
-function generateRuleId(): string {
-  return 'rule-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)
-}
 
 function getSystemPreference(): 'light' | 'dark' {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
@@ -46,39 +25,10 @@ export default function SettingsSection() {
   const [themeMode, setThemeMode] = useStorage<ThemeMode>('ashish-os-theme', 'light')
   const [userName, setUserName] = useStorage<string>('userName', '')
   const [nameDraft, setNameDraft] = useState(userName)
-
-  // Category rules
-  const [rules, setRules] = useStorage<CategoryRule[]>('categoryRules', DEFAULT_RULES)
-  const [newPattern, setNewPattern] = useState('')
-  const [newCategory, setNewCategory] = useState<ActivityCategory>('Focus')
   const [resetStatus, setResetStatus] = useState<'idle' | 'confirm' | 'done'>('idle')
 
-  function handleAddRule(e: React.FormEvent) {
-    e.preventDefault()
-    const pattern = newPattern.trim().toLowerCase()
-    if (!pattern) return
-    // Prevent duplicates
-    if (rules.some((r) => r.pattern.toLowerCase() === pattern)) {
-      setNewPattern('')
-      return
-    }
-    setRules((prev) => [...prev, { id: generateRuleId(), pattern, category: newCategory }])
-    setNewPattern('')
-  }
-
-  function handleDeleteRule(id: string) {
-    setRules((prev) => prev.filter((r) => r.id !== id))
-  }
-
-  function handleCategoryChange(id: string, category: ActivityCategory) {
-    setRules((prev) => prev.map((r) => (r.id === id ? { ...r, category } : r)))
-  }
-
   async function handleReset() {
-    if (resetStatus === 'idle') {
-      setResetStatus('confirm')
-      return
-    }
+    if (resetStatus === 'idle') { setResetStatus('confirm'); return }
     await clearActivityData()
     setResetStatus('done')
     setTimeout(() => setResetStatus('idle'), 3000)
@@ -224,74 +174,10 @@ export default function SettingsSection() {
           <Tag size={13} /> Category Rules
         </h3>
         <p className="text-[11px] text-text-muted mb-4">
-          Map domains to Focus / Learning / Timepass. Use <code className="font-mono">*.example.com</code> to match all subdomains. First matching rule wins. Unmatched domains are logged as Uncategorized.
+          Map domains to categories. First matching rule wins — reorder with ↑↓.
+          Background tracking re-reads rules on every tick, so changes take effect within 1 minute.
         </p>
-
-        {/* Add Rule Form */}
-        <form onSubmit={handleAddRule} className="flex items-center gap-2 mb-4">
-          <input
-            type="text"
-            placeholder="github.com or *.notion.so"
-            value={newPattern}
-            onChange={(e) => setNewPattern(e.target.value)}
-            className="flex-1 px-3 py-2 text-xs bg-bg border border-border rounded-lg text-text placeholder:text-text-muted/40 focus:outline-none focus:border-accent transition-colors"
-          />
-          <select
-            value={newCategory}
-            onChange={(e) => setNewCategory(e.target.value as ActivityCategory)}
-            className="px-2.5 py-2 text-xs bg-bg border border-border rounded-lg text-text focus:outline-none focus:border-accent cursor-pointer"
-          >
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            disabled={!newPattern.trim()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-accent text-white rounded-lg hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-          >
-            <Plus size={13} /> Add
-          </button>
-        </form>
-
-        {/* Rules Table */}
-        {rules.length === 0 ? (
-          <p className="text-xs text-text-muted italic text-center py-4">
-            No rules yet — all domains will be logged as Uncategorized.
-          </p>
-        ) : (
-          <div className="space-y-1.5">
-            {rules.map((rule) => (
-              <div
-                key={rule.id}
-                className="flex items-center gap-3 px-3 py-2 bg-bg rounded-lg border border-border"
-              >
-                {/* Domain pattern */}
-                <span className="flex-1 text-xs font-mono text-text truncate">{rule.pattern}</span>
-
-                {/* Category selector */}
-                <select
-                  value={rule.category}
-                  onChange={(e) => handleCategoryChange(rule.id, e.target.value as ActivityCategory)}
-                  className={`px-2 py-0.5 text-[11px] font-semibold rounded-full border cursor-pointer focus:outline-none bg-transparent transition-colors ${CATEGORY_COLORS[rule.category]}`}
-                >
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c} className="bg-surface text-text">{c}</option>
-                  ))}
-                </select>
-
-                {/* Delete */}
-                <button
-                  onClick={() => handleDeleteRule(rule.id)}
-                  className="p-1 text-text-muted hover:text-red-400 transition-colors rounded"
-                  title="Remove rule"
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+        <CategoryRulesManager />
       </Card>
 
       {/* Data & Privacy Card */}
@@ -305,9 +191,9 @@ export default function SettingsSection() {
 
         <div className="flex items-center justify-between gap-4 p-3 bg-bg rounded-lg border border-border">
           <div>
-            <p className="text-sm font-medium text-text">Reset Activity Data</p>
+            <p className="text-sm font-medium text-text">Clear Demo Data</p>
             <p className="text-[11px] text-text-muted mt-0.5">
-              Clears all tracked activity history and demo seed data. Real tracking restarts automatically.
+              Wipes all tracked activity history. Demo data will <strong>not</strong> re-appear — real tracking takes over from a clean state.
             </p>
           </div>
 
@@ -330,14 +216,14 @@ export default function SettingsSection() {
               `}
             >
               <RotateCcw size={13} />
-              {resetStatus === 'confirm' ? 'Confirm Reset' : 'Reset Demo Data'}
+              {resetStatus === 'confirm' ? 'Confirm Clear' : 'Clear Demo Data'}
             </button>
           )}
         </div>
 
         {resetStatus === 'confirm' && (
           <p className="text-[11px] text-red-400 mt-2">
-            Click again to confirm — this will delete all activity-* records from storage.
+            Click again to confirm — deletes all activity-* records. Demo data will NOT come back.
           </p>
         )}
       </Card>

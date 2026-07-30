@@ -7,17 +7,20 @@ import type { DailyActivity, ActivityEntry, ActivityCategory } from '../types'
 // ─── Design tokens ───────────────────────────────────────────────────────────
 
 /**
- * Each category gets its own slice of the sage green palette.
- * bg = the bar fill, text = label colour, label = display string.
+ * Blue palette supplied by user:
+ *   #90CAF9 — light blue  → Timepass (leisure)
+ *   #2196F3 — medium blue → Learning
+ *   #0D47A1 — dark blue   → Focus (deep work)
+ *   Uncategorized uses the existing border/muted tone.
  */
 const CATEGORY_CONFIG: Record<
   ActivityCategory,
-  { bg: string; text: string; label: string }
+  { color: string; textClass: string; label: string }
 > = {
-  Focus:         { bg: 'bg-accent',         text: 'text-accent',         label: 'Focus' },
-  Learning:      { bg: 'bg-accent/60',      text: 'text-accent',         label: 'Learning' },
-  Timepass:      { bg: 'bg-accent/30',      text: 'text-accent/80',      label: 'Timepass' },
-  Uncategorized: { bg: 'bg-border',         text: 'text-text-muted',     label: 'Other' },
+  Focus:         { color: '#0D47A1', textClass: 'text-[#0D47A1]',  label: 'Focus' },
+  Learning:      { color: '#2196F3', textClass: 'text-[#2196F3]',  label: 'Learning' },
+  Timepass:      { color: '#90CAF9', textClass: 'text-[#5b9bd5]',  label: 'Timepass' },
+  Uncategorized: { color: '#9E9E9E', textClass: 'text-text-muted', label: 'Other' },
 }
 
 const CATEGORY_ORDER: ActivityCategory[] = ['Focus', 'Learning', 'Timepass', 'Uncategorized']
@@ -85,31 +88,38 @@ function StackedBar({ totals, totalMins, showLabels = false }: StackedBarProps) 
     )
   }
 
+  // Pre-compute segments so we know which is first/last for border-radius
+  const segments = CATEGORY_ORDER
+    .filter((cat) => totals[cat] > 0)
+    .map((cat) => ({
+      cat,
+      mins: totals[cat],
+      pct: (totals[cat] / totalMins) * 100,
+      cfg: CATEGORY_CONFIG[cat],
+    }))
+
   return (
-    <div className="flex h-6 w-full rounded-full overflow-hidden gap-px">
-      {CATEGORY_ORDER.map((cat) => {
-        const mins = totals[cat]
-        if (mins === 0) return null
-        const pct = (mins / totalMins) * 100
-        const cfg = CATEGORY_CONFIG[cat]
-        return (
-          <div
-            key={cat}
-            style={{ width: `${pct}%` }}
-            className={`${cfg.bg} flex items-center justify-center transition-all duration-300`}
-            title={`${cfg.label}: ${formatMinutes(mins)} (${Math.round(pct)}%)`}
-          >
-            {showLabels && pct > 10 && (
-              <span className="text-[10px] font-semibold text-white/90 px-1 truncate select-none">
-                {Math.round(pct)}%
-              </span>
-            )}
-          </div>
-        )
-      })}
+    // overflow-hidden on the container clips children cleanly to the pill shape.
+    // NO gap — gaps cause widths to exceed 100% and clip the last segment.
+    <div className="flex h-6 w-full rounded-full overflow-hidden">
+      {segments.map(({ cat, mins, pct, cfg }) => (
+        <div
+          key={cat}
+          style={{ width: `${pct}%`, backgroundColor: cfg.color }}
+          className="flex items-center justify-center transition-all duration-300 shrink-0"
+          title={`${cfg.label}: ${formatMinutes(mins)} (${Math.round(pct)}%)`}
+        >
+          {showLabels && pct > 12 && (
+            <span className="text-[10px] font-semibold text-white/90 px-1 truncate select-none leading-none">
+              {Math.round(pct)}%
+            </span>
+          )}
+        </div>
+      ))}
     </div>
   )
 }
+
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
@@ -198,7 +208,10 @@ export default function ActivitySection() {
           const cfg = CATEGORY_CONFIG[cat]
           return (
             <span key={cat} className="flex items-center gap-1.5 text-xs text-text-muted">
-              <span className={`w-3 h-3 rounded-sm ${cfg.bg}`} />
+              <span
+                className="w-3 h-3 rounded-sm"
+                style={{ backgroundColor: cfg.color }}
+              />
               {cfg.label}
             </span>
           )
@@ -235,7 +248,10 @@ export default function ActivitySection() {
               const cfg = CATEGORY_CONFIG[cat]
               return (
                 <div key={cat} className="flex flex-col gap-1 px-3 py-2.5 bg-bg rounded-lg border border-border">
-                  <span className={`text-[11px] font-semibold uppercase tracking-wide ${cfg.text}`}>
+                  <span
+                    className="text-[11px] font-semibold uppercase tracking-wide"
+                    style={{ color: cfg.color }}
+                  >
                     {cfg.label}
                   </span>
                   <span className="text-base font-bold tabular-nums text-text">
@@ -280,7 +296,10 @@ export default function ActivitySection() {
               return (
                 <div key={entry.domain} className="flex items-center gap-3">
                   {/* Category colour dot */}
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${cfg.bg}`} />
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: cfg.color }}
+                  />
 
                   {/* Domain name */}
                   <span className="text-sm text-text font-medium truncate flex-1 min-w-0">
@@ -290,8 +309,8 @@ export default function ActivitySection() {
                   {/* Inline progress bar */}
                   <div className="w-28 h-1.5 bg-border/50 rounded-full overflow-hidden shrink-0">
                     <div
-                      className={`h-full rounded-full ${cfg.bg} transition-all duration-300`}
-                      style={{ width: `${pct}%` }}
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{ width: `${pct}%`, backgroundColor: cfg.color }}
                     />
                   </div>
 
@@ -300,7 +319,12 @@ export default function ActivitySection() {
                     {formatMinutes(entry.minutes)}
                   </span>
                   <span
-                    className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border hidden sm:inline ${cfg.bg}/20 ${cfg.text} border-current/20`}
+                    className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full border hidden sm:inline"
+                    style={{
+                      color: cfg.color,
+                      borderColor: cfg.color + '55',
+                      backgroundColor: cfg.color + '18',
+                    }}
                   >
                     {cfg.label}
                   </span>
@@ -381,8 +405,11 @@ export default function ActivitySection() {
                             return (
                               <div
                                 key={cat}
-                                style={{ height: `${pct}%` }}
-                                className={`w-full ${CATEGORY_CONFIG[cat].bg}`}
+                                style={{
+                                  height: `${pct}%`,
+                                  backgroundColor: CATEGORY_CONFIG[cat].color,
+                                }}
+                                className="w-full"
                               />
                             )
                           })}
