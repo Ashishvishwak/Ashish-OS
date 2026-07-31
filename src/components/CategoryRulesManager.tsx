@@ -26,42 +26,49 @@ import type { CategoryRule, ActivityCategory, DailyActivity } from '../types'
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const TABS: ActivityCategory[] = ['Focus', 'Learning', 'Timepass', 'Uncategorized']
+const TABS: ActivityCategory[] = ['Work', 'Focus', 'Learning', 'Timepass', 'Uncategorized']
 
 /** Blue hex palette matching Activity.tsx */
 const CAT_COLOR: Record<ActivityCategory, { hex: string; faint: string; border: string; tabActive: string }> = {
+  Work: {
+    hex: '#1565C0',
+    faint: '#1565C014',
+    border: '#1565C044',
+    tabActive: 'border-[#1565C0] text-[#1565C0] bg-[#1565C0]/5',
+  },
   Focus: {
-    hex:       '#0D47A1',
-    faint:     '#0D47A114',
-    border:    '#0D47A144',
+    hex: '#0D47A1',
+    faint: '#0D47A114',
+    border: '#0D47A144',
     tabActive: 'border-[#0D47A1] text-[#0D47A1] bg-[#0D47A1]/5',
   },
+
   Learning: {
-    hex:       '#2196F3',
-    faint:     '#2196F314',
-    border:    '#2196F344',
+    hex: '#2196F3',
+    faint: '#2196F314',
+    border: '#2196F344',
     tabActive: 'border-[#2196F3] text-[#2196F3] bg-[#2196F3]/5',
   },
   Timepass: {
-    hex:       '#90CAF9',
-    faint:     '#90CAF918',
-    border:    '#90CAF944',
+    hex: '#90CAF9',
+    faint: '#90CAF918',
+    border: '#90CAF944',
     tabActive: 'border-[#90CAF9] text-[#5b9bd5] bg-[#90CAF9]/10',
   },
   Uncategorized: {
-    hex:       '#9E9E9E',
-    faint:     '#9E9E9E14',
-    border:    '#9E9E9E44',
+    hex: '#9E9E9E',
+    faint: '#9E9E9E14',
+    border: '#9E9E9E44',
     tabActive: 'border-border text-text-muted bg-border/10',
   },
 }
 
 const DEFAULT_RULES: CategoryRule[] = [
-  { id: 'r1', pattern: 'github.com',        category: 'Focus'    },
-  { id: 'r2', pattern: 'stackoverflow.com', category: 'Focus'    },
-  { id: 'r3', pattern: '*.udemy.com',       category: 'Learning' },
-  { id: 'r4', pattern: 'youtube.com',       category: 'Timepass' },
-  { id: 'r5', pattern: 'twitter.com',       category: 'Timepass' },
+  { id: 'r1', pattern: 'github.com', category: 'Focus' },
+  { id: 'r2', pattern: 'stackoverflow.com', category: 'Focus' },
+  { id: 'r3', pattern: '*.udemy.com', category: 'Learning' },
+  { id: 'r4', pattern: 'youtube.com', category: 'Timepass' },
+  { id: 'r5', pattern: 'twitter.com', category: 'Timepass' },
 ]
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -126,7 +133,7 @@ export default function CategoryRulesManager() {
   useEffect(() => {
     if (activeTab !== 'Uncategorized') return
     void loadUnmatched()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, rules])
 
   async function loadUnmatched() {
@@ -192,7 +199,7 @@ export default function CategoryRulesManager() {
   function swapGlobal(aGlobal: number, bGlobal: number) {
     setRules((prev) => {
       const next = [...prev]
-      ;[next[aGlobal], next[bGlobal]] = [next[bGlobal], next[aGlobal]]
+        ;[next[aGlobal], next[bGlobal]] = [next[bGlobal], next[aGlobal]]
       return next
     })
   }
@@ -267,6 +274,8 @@ export default function CategoryRulesManager() {
           <div className="flex items-center justify-between">
             <p className="text-[11px] text-text-muted leading-relaxed">
               Domains you've visited that don't match any rule. Click{' '}
+              <span style={{ color: CAT_COLOR.Work.hex }} className="font-semibold">W</span>
+              {' / '}
               <span style={{ color: CAT_COLOR.Focus.hex }} className="font-semibold">F</span>
               {' / '}
               <span style={{ color: CAT_COLOR.Learning.hex }} className="font-semibold">L</span>
@@ -318,7 +327,7 @@ export default function CategoryRulesManager() {
 
                   {/* Quick-assign buttons */}
                   <div className="flex items-center gap-1 shrink-0">
-                    {(['Focus', 'Learning', 'Timepass'] as ActivityCategory[]).map((cat) => (
+                    {(['Work', 'Focus', 'Learning', 'Timepass'] as ActivityCategory[]).map((cat) => (
                       <button
                         key={cat}
                         onClick={() => quickAssign(domain, cat)}
@@ -456,7 +465,7 @@ export default function CategoryRulesManager() {
                           backgroundColor: CAT_COLOR[rule.category as ActivityCategory].faint,
                         }}
                       >
-                        {(['Focus', 'Learning', 'Timepass'] as ActivityCategory[]).map((c) => (
+                        {(['Work', 'Focus', 'Learning', 'Timepass'] as ActivityCategory[]).map((c) => (
                           <option key={c} value={c} className="bg-surface text-text">
                             {c}
                           </option>

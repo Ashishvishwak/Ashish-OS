@@ -76,8 +76,8 @@ export interface WeeklyReviewEntry {
 
 // ── Activity Tracking (background service worker) ──
 
-/** The four possible categories for a tracked domain. */
-export type ActivityCategory = 'Focus' | 'Learning' | 'Timepass' | 'Uncategorized'
+/** The categories for a tracked domain. */
+export type ActivityCategory = 'Work' | 'Focus' | 'Learning' | 'Timepass' | 'Uncategorized'
 
 /**
  * A single user-defined mapping from a domain pattern to a category.

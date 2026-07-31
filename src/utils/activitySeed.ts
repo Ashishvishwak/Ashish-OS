@@ -35,6 +35,10 @@ interface SeedEntry {
  *  - Uncategorized: ~33  min / day  (HN, translate, gmail)
  */
 const SEED_ENTRIES: SeedEntry[] = [
+  // Work
+  { domain: 'jira.atlassian.net',     category: 'Work',          baseMinutes: 60 },
+  { domain: 'slack.com',              category: 'Work',          baseMinutes: 45 },
+
   // Focus
   { domain: 'github.com',             category: 'Focus',         baseMinutes: 85 },
   { domain: 'localhost',               category: 'Focus',         baseMinutes: 70 },

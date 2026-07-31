@@ -17,13 +17,14 @@ const CATEGORY_CONFIG: Record<
   ActivityCategory,
   { color: string; textClass: string; label: string }
 > = {
+  Work:          { color: '#1565C0', textClass: 'text-[#1565C0]',  label: 'Work' },
   Focus:         { color: '#0D47A1', textClass: 'text-[#0D47A1]',  label: 'Focus' },
   Learning:      { color: '#2196F3', textClass: 'text-[#2196F3]',  label: 'Learning' },
   Timepass:      { color: '#90CAF9', textClass: 'text-[#5b9bd5]',  label: 'Timepass' },
   Uncategorized: { color: '#9E9E9E', textClass: 'text-text-muted', label: 'Other' },
 }
 
-const CATEGORY_ORDER: ActivityCategory[] = ['Focus', 'Learning', 'Timepass', 'Uncategorized']
+const CATEGORY_ORDER: ActivityCategory[] = ['Work', 'Focus', 'Learning', 'Timepass', 'Uncategorized']
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -64,7 +65,7 @@ function formatMinutes(mins: number): string {
 /** Sum minutes per category across an entry array. */
 function sumByCategory(entries: ActivityEntry[]): Record<ActivityCategory, number> {
   const totals: Record<ActivityCategory, number> = {
-    Focus: 0, Learning: 0, Timepass: 0, Uncategorized: 0,
+    Work: 0, Focus: 0, Learning: 0, Timepass: 0, Uncategorized: 0,
   }
   for (const e of entries) {
     totals[e.category] = (totals[e.category] ?? 0) + e.minutes
@@ -240,7 +241,7 @@ export default function ActivitySection() {
 
         {/* Category stats row */}
         {!isLoading && todayTotal > 0 && (
-          <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-3">
             {CATEGORY_ORDER.map((cat) => {
               const mins = todayTotals[cat]
               if (mins === 0) return null
