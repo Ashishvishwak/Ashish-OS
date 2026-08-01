@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Activity, Clock, Globe, BarChart2, TrendingUp } from 'lucide-react'
 import Card from '../components/Card'
 import { seedDemoActivity } from '../utils/activitySeed'
-import type { DailyActivity, ActivityEntry, ActivityCategory } from '../types'
+import type { DailyActivity, ActivityEntry, ActivityCategory, CategoryRule } from '../types'
 
 // ─── Design tokens ───────────────────────────────────────────────────────────
 
@@ -25,6 +25,31 @@ const CATEGORY_CONFIG: Record<
 }
 
 const CATEGORY_ORDER: ActivityCategory[] = ['Work', 'Focus', 'Learning', 'Timepass', 'Uncategorized']
+
+// ─── Category helpers ────────────────────────────────────────────────────────
+
+/** Match a domain against a pattern (exact or *.base suffix wildcard). */
+function matchesPattern(domain: string, pattern: string): boolean {
+  const p = pattern.trim().toLowerCase()
+  const d = domain.toLowerCase()
+  if (p.startsWith('*.')) {
+    const base = p.slice(2)
+    return d === base || d.endsWith('.' + base)
+  }
+  return d === p
+}
+
+/**
+ * Resolve a domain's category from the live CategoryRules list.
+ * First match wins; falls back to 'Uncategorized'.
+ * Called at render time so rule changes take effect immediately.
+ */
+function resolveCategory(domain: string, rules: CategoryRule[]): ActivityCategory {
+  for (const rule of rules) {
+    if (matchesPattern(domain, rule.pattern)) return rule.category
+  }
+  return 'Uncategorized'
+}
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -62,13 +87,20 @@ function formatMinutes(mins: number): string {
   return m === 0 ? `${h}h` : `${h}h ${m}m`
 }
 
-/** Sum minutes per category across an entry array. */
-function sumByCategory(entries: ActivityEntry[]): Record<ActivityCategory, number> {
+/**
+ * Sum minutes per category across an entry array.
+ * Requires the live rules list so category is always computed fresh.
+ */
+function sumByCategory(
+  entries: ActivityEntry[],
+  rules: CategoryRule[],
+): Record<ActivityCategory, number> {
   const totals: Record<ActivityCategory, number> = {
     Work: 0, Focus: 0, Learning: 0, Timepass: 0, Uncategorized: 0,
   }
   for (const e of entries) {
-    totals[e.category] = (totals[e.category] ?? 0) + e.minutes
+    const cat = resolveCategory(e.domain, rules)
+    totals[cat] = (totals[cat] ?? 0) + e.minutes
   }
   return totals
 }
@@ -128,6 +160,7 @@ export default function ActivitySection() {
   // Raw storage reads — we read directly from chrome.storage.local since
   // useStorage is designed for single-key reads and we need 7 keys at once.
   const [weekData, setWeekData] = useState<Record<string, DailyActivity>>({})
+  const [rules, setRules] = useState<CategoryRule[]>([])
   const [isLoading, setIsLoading] = useState(true)
 
   const dayKeys = lastNDayKeys(7)
@@ -147,7 +180,10 @@ export default function ActivitySection() {
         return
       }
 
-      chrome.storage.local.get(storageKeys, (result) => {
+      // Load activity data AND categoryRules in one go so category is always
+      // resolved from the current rules, not from stale stored values.
+      const keysToFetch = [...storageKeys, 'categoryRules']
+      chrome.storage.local.get(keysToFetch, (result) => {
         const parsed: Record<string, DailyActivity> = {}
         for (const key of storageKeys) {
           const dateKey = key.replace('activity-', '')
@@ -156,6 +192,7 @@ export default function ActivitySection() {
           }
         }
         setWeekData(parsed)
+        setRules((result['categoryRules'] as CategoryRule[]) ?? [])
         setIsLoading(false)
       })
     }
@@ -163,7 +200,7 @@ export default function ActivitySection() {
     // Seed demo data for any day that has no real tracking yet, then load
     seedDemoActivity().then(load).catch(load)
 
-    // Refresh every 60 s so the view stays live
+    // Refresh every 60 s so the view stays live (picks up rule changes too)
     const interval = setInterval(load, 60_000)
     return () => clearInterval(interval)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -172,7 +209,8 @@ export default function ActivitySection() {
   // ── Today's data ──────────────────────────────────────────────────────────
   const todayActivity = weekData[today]
   const todayEntries: ActivityEntry[] = todayActivity?.entries ?? []
-  const todayTotals = sumByCategory(todayEntries)
+  // Category computed dynamically from live rules — never from stored values
+  const todayTotals = sumByCategory(todayEntries, rules)
   const todayTotal = todayEntries.reduce((s, e) => s + e.minutes, 0)
 
   // Top domains sorted by minutes desc
@@ -293,7 +331,9 @@ export default function ActivitySection() {
           <div className="space-y-2">
             {topDomains.map((entry) => {
               const pct = todayTotal > 0 ? (entry.minutes / todayTotal) * 100 : 0
-              const cfg = CATEGORY_CONFIG[entry.category]
+              // Category resolved live from current rules — not from stored data
+              const cat = resolveCategory(entry.domain, rules)
+              const cfg = CATEGORY_CONFIG[cat]
               return (
                 <div key={entry.domain} className="flex items-center gap-3">
                   {/* Category colour dot */}
@@ -361,7 +401,8 @@ export default function ActivitySection() {
             {dayKeys.map((dk) => {
               const entries = weekData[dk]?.entries ?? []
               const total = entries.reduce((s, e) => s + e.minutes, 0)
-              const totals = sumByCategory(entries)
+              // Compute totals with live rules for correct stacked-bar colours
+              const totals = sumByCategory(entries, rules)
               const heightPct = (total / weekMaxMins) * 100
               const isToday = dk === today
               const label = formatDayLabel(dk)

@@ -7,12 +7,15 @@
  *    in chrome.storage.local, keyed by today's ISO date.
  *  - Dynamically query active tab & window focus state on every tick to ensure
  *    MV3 Service Worker state loss across idle sleeps does NOT cause lost tracking.
- *  - Resolve a category (Focus / Learning / Timepass / Uncategorized) for each
- *    domain by reading user CategoryRules from chrome.storage.local.
  *
  * Storage schema:
- *   Key: `activity-YYYY-MM-DD`   → DailyActivity
+ *   Key: `activity-YYYY-MM-DD`   → DailyActivity  (entries have NO category field)
  *   Key: `categoryRules`         → CategoryRule[]
+ *
+ * IMPORTANT: Category is intentionally NOT stored on ActivityEntry.
+ * It is resolved dynamically at render time in Activity.tsx by matching the
+ * domain against the live CategoryRules list. This ensures that editing a rule
+ * immediately reflects across all previously-logged minutes.
  *
  * Types are re-declared inline so this file has zero React/Vite imports.
  *
@@ -22,18 +25,13 @@
 
 // ─── Local type declarations (mirrors src/types.ts) ──────────────────────────
 
-type ActivityCategory = 'Work' | 'Focus' | 'Learning' | 'Timepass' | 'Uncategorized'
-
-interface CategoryRule {
-  id: string
-  pattern: string       // e.g. "github.com" or "*.udemy.com"
-  category: ActivityCategory
-}
-
+/**
+ * Stored entry — category is deliberately absent.
+ * Category is resolved at render time from CategoryRules.
+ */
 interface ActivityEntry {
   domain: string
   minutes: number
-  category: ActivityCategory
 }
 
 interface DailyActivity {
@@ -76,45 +74,11 @@ function domainFromUrl(url: string | undefined): string | null {
 }
 
 /**
- * Resolve a domain against stored CategoryRules.
- * Matching priority (first match wins):
- *   1. Exact match:      "github.com"  matches "github.com"
- *   2. Suffix wildcard:  "*.notion.so" matches "api.notion.so" and "notion.so"
- * Falls back to 'Uncategorized' if no rule matches.
- */
-async function resolveCategory(domain: string): Promise<ActivityCategory> {
-  try {
-    const result = await chrome.storage.local.get('categoryRules')
-    const rules: CategoryRule[] = result['categoryRules'] ?? []
-
-    for (const rule of rules) {
-      const pattern = rule.pattern.trim().toLowerCase()
-      const host = domain.toLowerCase()
-
-      if (pattern.startsWith('*.')) {
-        const base = pattern.slice(2)
-        if (host === base || host.endsWith('.' + base)) {
-          return rule.category
-        }
-      } else {
-        if (host === pattern) {
-          return rule.category
-        }
-      }
-    }
-  } catch (err) {
-    console.error(getLogTag(), 'resolveCategory error:', err)
-  }
-
-  return 'Uncategorized'
-}
-
-/**
  * Add 1 minute to today's DailyActivity for `domain`.
  * Reads existing record, updates or appends the entry, then writes back.
+ * No category is stored — it's resolved at render time from CategoryRules.
  */
 async function accumulateMinute(domain: string): Promise<void> {
-  const category = await resolveCategory(domain)
   const dateKey = todayKey()
   const storageKey = `activity-${dateKey}`
 
@@ -124,9 +88,8 @@ async function accumulateMinute(domain: string): Promise<void> {
   const entryIndex = existing.entries.findIndex((e) => e.domain === domain)
   if (entryIndex >= 0) {
     existing.entries[entryIndex].minutes += 1
-    existing.entries[entryIndex].category = category // refresh in case rule changed
   } else {
-    existing.entries.push({ domain, minutes: 1, category })
+    existing.entries.push({ domain, minutes: 1 })
   }
 
   await chrome.storage.local.set({ [storageKey]: existing })
@@ -134,7 +97,7 @@ async function accumulateMinute(domain: string): Promise<void> {
   const totalForDomain = existing.entries.find((e) => e.domain === domain)?.minutes ?? 1
   console.log(
     getLogTag(),
-    `✅ +1 min → ${domain} (${category}) | today total: ${totalForDomain} min | key: ${storageKey}`
+    `✅ +1 min → ${domain} | today total: ${totalForDomain} min | key: ${storageKey}`
   )
 }
 

@@ -16,13 +16,12 @@
  * with no auto-reseed.
  */
 
-import type { DailyActivity, ActivityEntry, ActivityCategory } from '../types'
+import type { DailyActivity, ActivityEntry } from '../types'
 
 // ─── Seed data templates ──────────────────────────────────────────────────────
 
 interface SeedEntry {
   domain: string
-  category: ActivityCategory
   /** base minutes; actual value is jittered ±30% per day deterministically */
   baseMinutes: number
 }
@@ -34,32 +33,36 @@ interface SeedEntry {
  *  - Timepass:      ~95  min / day  (youtube, twitter, reddit, instagram)
  *  - Uncategorized: ~33  min / day  (HN, translate, gmail)
  */
+/**
+ * Categories in comments are for readability only — they are not stored.
+ * Actual category is resolved at render time from CategoryRules in Activity.tsx.
+ */
 const SEED_ENTRIES: SeedEntry[] = [
   // Work
-  { domain: 'jira.atlassian.net',     category: 'Work',          baseMinutes: 60 },
-  { domain: 'slack.com',              category: 'Work',          baseMinutes: 45 },
+  { domain: 'jira.atlassian.net',     baseMinutes: 60 },
+  { domain: 'slack.com',              baseMinutes: 45 },
 
   // Focus
-  { domain: 'github.com',             category: 'Focus',         baseMinutes: 85 },
-  { domain: 'localhost',               category: 'Focus',         baseMinutes: 70 },
-  { domain: 'linear.app',              category: 'Focus',         baseMinutes: 35 },
-  { domain: 'notion.so',               category: 'Focus',         baseMinutes: 30 },
+  { domain: 'github.com',             baseMinutes: 85 },
+  { domain: 'localhost',              baseMinutes: 70 },
+  { domain: 'linear.app',             baseMinutes: 35 },
+  { domain: 'notion.so',              baseMinutes: 30 },
 
   // Learning
-  { domain: 'developer.mozilla.org',   category: 'Learning',      baseMinutes: 30 },
-  { domain: 'udemy.com',               category: 'Learning',      baseMinutes: 25 },
-  { domain: 'react.dev',               category: 'Learning',      baseMinutes: 15 },
+  { domain: 'developer.mozilla.org',  baseMinutes: 30 },
+  { domain: 'udemy.com',              baseMinutes: 25 },
+  { domain: 'react.dev',              baseMinutes: 15 },
 
   // Timepass
-  { domain: 'youtube.com',             category: 'Timepass',      baseMinutes: 45 },
-  { domain: 'twitter.com',             category: 'Timepass',      baseMinutes: 25 },
-  { domain: 'reddit.com',              category: 'Timepass',      baseMinutes: 15 },
-  { domain: 'instagram.com',           category: 'Timepass',      baseMinutes: 10 },
+  { domain: 'youtube.com',            baseMinutes: 45 },
+  { domain: 'twitter.com',            baseMinutes: 25 },
+  { domain: 'reddit.com',             baseMinutes: 15 },
+  { domain: 'instagram.com',          baseMinutes: 10 },
 
-  // Uncategorized
-  { domain: 'news.ycombinator.com',    category: 'Uncategorized', baseMinutes: 15 },
-  { domain: 'translate.google.com',    category: 'Uncategorized', baseMinutes: 8  },
-  { domain: 'mail.google.com',         category: 'Uncategorized', baseMinutes: 10 },
+  // Uncategorized (no rule assigned by default)
+  { domain: 'news.ycombinator.com',   baseMinutes: 15 },
+  { domain: 'translate.google.com',   baseMinutes: 8  },
+  { domain: 'mail.google.com',        baseMinutes: 10 },
 ]
 
 const SEED_FLAG_KEY = 'hasSeededDemoActivity'
@@ -94,7 +97,7 @@ function buildDayActivity(dateKey: string, dayIndex: number): DailyActivity {
   const entries: ActivityEntry[] = SEED_ENTRIES.map((tmpl, di) => ({
     domain: tmpl.domain,
     minutes: Math.max(1, Math.round(tmpl.baseMinutes * jitter(dayIndex, di))),
-    category: tmpl.category,
+    // No category stored — resolved at render time from CategoryRules
   }))
   return { date: dateKey, entries }
 }

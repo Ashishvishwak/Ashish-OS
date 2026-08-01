@@ -93,14 +93,17 @@ export interface CategoryRule {
 
 /**
  * One domain's accumulated time for a single day.
+ *
+ * NOTE: `category` is intentionally NOT stored here.
+ * It is computed dynamically at render time by matching `domain` against the
+ * current `CategoryRules` list. This ensures editing a rule immediately
+ * re-categorises all previously-logged minutes without waiting for a new tick.
  */
 export interface ActivityEntry {
   /** Hostname only, e.g. "github.com" */
   domain: string
   /** Total minutes tracked on this domain today */
   minutes: number
-  /** Category resolved from CategoryRules at the time of recording */
-  category: ActivityCategory
 }
 
 /**
