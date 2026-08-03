@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, X, Flame, Target } from 'lucide-react'
+import { Plus, X, Flame, Target, ChevronUp, ChevronDown } from 'lucide-react'
 import { useStorage } from '../storage/useStorage'
 import Card from '../components/Card'
 import ProgressBar from '../components/ProgressBar'
@@ -49,12 +49,7 @@ function getDailyQuote() {
   return QUOTES[dayOfYear % QUOTES.length]
 }
 
-const DEFAULT_TASKS: Task[] = [
-  { id: 'task-1', title: 'Ship Ashish OS Chrome Extension MVP', completed: true, createdAt: new Date().toISOString() },
-  { id: 'task-2', title: 'Review System Design & Microservices Architecture', completed: true, createdAt: new Date().toISOString() },
-  { id: 'task-3', title: 'Read 25 pages of Atomic Habits', completed: false, createdAt: new Date().toISOString() },
-  { id: 'task-4', title: 'Gym - Upper Body & Core Workout', completed: false, createdAt: new Date().toISOString() },
-]
+const DEFAULT_TASKS: Task[] = []
 
 // ===== Component =====
 
@@ -74,6 +69,8 @@ export default function Dashboard() {
   // Local state
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [isSelectingGoal, setIsSelectingGoal] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editDraft, setEditDraft] = useState('')
 
   // Computed
   const completedCount = tasks.filter((t) => t.completed).length
@@ -105,6 +102,26 @@ export default function Dashboard() {
 
   function removeTask(id: string) {
     setTasks((prev) => prev.filter((t) => t.id !== id))
+  }
+
+  function updateTitle(id: string, title: string) {
+    const trimmed = title.trim()
+    if (trimmed) {
+      setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, title: trimmed } : t)))
+    }
+    setEditingId(null)
+  }
+
+  function moveTask(id: string, direction: 'up' | 'down') {
+    setTasks((prev) => {
+      const idx = prev.findIndex((t) => t.id === id)
+      if (idx < 0) return prev
+      const swapIdx = direction === 'up' ? idx - 1 : idx + 1
+      if (swapIdx < 0 || swapIdx >= prev.length) return prev
+      const next = [...prev]
+      ;[next[idx], next[swapIdx]] = [next[swapIdx], next[idx]]
+      return next
+    })
   }
 
   // ===== Render =====
@@ -198,10 +215,10 @@ export default function Dashboard() {
 
         {/* Task list */}
         <div className="space-y-1.5">
-          {tasks.map((task) => (
+          {tasks.map((task, idx) => (
             <div
               key={task.id}
-              className="group flex items-center gap-3 px-3 py-2 rounded-lg
+              className="group flex items-center gap-2 px-3 py-2 rounded-lg
                          hover:bg-bg transition-colors duration-150"
             >
               {/* Checkbox */}
@@ -231,16 +248,55 @@ export default function Dashboard() {
                 )}
               </button>
 
-              {/* Title */}
-              <span
-                className={`flex-1 text-sm transition-all duration-150 ${
-                  task.completed
-                    ? 'line-through text-text-muted'
-                    : 'text-text'
-                }`}
-              >
-                {task.title}
-              </span>
+              {/* Title — click to edit inline */}
+              {editingId === task.id ? (
+                <input
+                  autoFocus
+                  type="text"
+                  value={editDraft}
+                  onChange={(e) => setEditDraft(e.target.value)}
+                  onBlur={() => updateTitle(task.id, editDraft)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') updateTitle(task.id, editDraft)
+                    if (e.key === 'Escape') setEditingId(null)
+                  }}
+                  className="flex-1 text-sm bg-transparent border-b border-accent
+                             text-text focus:outline-none py-0.5 min-w-0"
+                />
+              ) : (
+                <span
+                  onClick={() => { setEditingId(task.id); setEditDraft(task.title) }}
+                  className={`flex-1 text-sm cursor-text transition-all duration-150 min-w-0 ${
+                    task.completed
+                      ? 'line-through text-text-muted'
+                      : 'text-text hover:text-accent'
+                  }`}
+                >
+                  {task.title}
+                </span>
+              )}
+
+              {/* ↑↓ reorder — hover-only */}
+              <div className="opacity-0 group-hover:opacity-100 flex flex-col gap-px shrink-0 transition-opacity duration-150">
+                <button
+                  onClick={() => moveTask(task.id, 'up')}
+                  disabled={idx === 0}
+                  className="p-0.5 text-text-muted hover:text-accent disabled:opacity-20
+                             transition-colors duration-150 rounded"
+                  title="Move up"
+                >
+                  <ChevronUp size={13} />
+                </button>
+                <button
+                  onClick={() => moveTask(task.id, 'down')}
+                  disabled={idx === tasks.length - 1}
+                  className="p-0.5 text-text-muted hover:text-accent disabled:opacity-20
+                             transition-colors duration-150 rounded"
+                  title="Move down"
+                >
+                  <ChevronDown size={13} />
+                </button>
+              </div>
 
               {/* Delete button */}
               <button
