@@ -200,8 +200,10 @@ export default function ActivitySection() {
     // Seed demo data for any day that has no real tracking yet, then load
     seedDemoActivity().then(load).catch(load)
 
-    // Refresh every 60 s so the view stays live (picks up rule changes too)
-    const interval = setInterval(load, 60_000)
+    // Refresh every second so the view reflects storage changes immediately.
+    // The background alarm that WRITES new data still fires once per minute
+    // (Chrome's hard minimum), so display precision is still minute-granular.
+    const interval = setInterval(load, 1_000)
     return () => clearInterval(interval)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [todayStorageKey])
@@ -216,7 +218,6 @@ export default function ActivitySection() {
   // Top domains sorted by minutes desc
   const topDomains = [...todayEntries]
     .sort((a, b) => b.minutes - a.minutes)
-    .slice(0, 10)
 
   // ── 7-day data ────────────────────────────────────────────────────────────
   const weekMaxMins = dayKeys.reduce((max, dk) => {
@@ -237,7 +238,7 @@ export default function ActivitySection() {
         </div>
         <div className="flex items-center gap-1.5 text-xs text-text-muted">
           <Activity size={14} className="text-accent" />
-          <span>Live · updates every minute</span>
+          <span>Live · tracked per minute, refreshed live</span>
         </div>
       </div>
 
@@ -328,50 +329,67 @@ export default function ActivitySection() {
         ) : topDomains.length === 0 ? (
           <p className="text-sm text-text-muted italic">No domains tracked yet today.</p>
         ) : (
-          <div className="space-y-2">
-            {topDomains.map((entry) => {
-              const pct = todayTotal > 0 ? (entry.minutes / todayTotal) * 100 : 0
-              // Category resolved live from current rules — not from stored data
-              const cat = resolveCategory(entry.domain, rules)
-              const cfg = CATEGORY_CONFIG[cat]
-              return (
-                <div key={entry.domain} className="flex items-center gap-3">
-                  {/* Category colour dot */}
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: cfg.color }}
-                  />
-
-                  {/* Domain name */}
-                  <span className="text-sm text-text font-medium truncate flex-1 min-w-0">
-                    {entry.domain}
-                  </span>
-
-                  {/* Inline progress bar */}
-                  <div className="w-28 h-1.5 bg-border/50 rounded-full overflow-hidden shrink-0">
-                    <div
-                      className="h-full rounded-full transition-all duration-300"
-                      style={{ width: `${pct}%`, backgroundColor: cfg.color }}
+          <div className="relative">
+            {/* Scrollable list — shows ALL tracked domains, capped in height */}
+            <div
+              className="space-y-2 overflow-y-auto pr-1"
+              style={{ maxHeight: '400px' }}
+            >
+              {topDomains.map((entry) => {
+                const pct = todayTotal > 0 ? (entry.minutes / todayTotal) * 100 : 0
+                // Category resolved live from current rules — not from stored data
+                const cat = resolveCategory(entry.domain, rules)
+                const cfg = CATEGORY_CONFIG[cat]
+                return (
+                  <div key={entry.domain} className="flex items-center gap-3">
+                    {/* Category colour dot */}
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: cfg.color }}
                     />
-                  </div>
 
-                  {/* Time + category badge */}
-                  <span className="text-xs tabular-nums text-text-muted w-12 text-right shrink-0">
-                    {formatMinutes(entry.minutes)}
-                  </span>
-                  <span
-                    className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full border hidden sm:inline"
-                    style={{
-                      color: cfg.color,
-                      borderColor: cfg.color + '55',
-                      backgroundColor: cfg.color + '18',
-                    }}
-                  >
-                    {cfg.label}
-                  </span>
-                </div>
-              )
-            })}
+                    {/* Domain name */}
+                    <span className="text-sm text-text font-medium truncate flex-1 min-w-0">
+                      {entry.domain}
+                    </span>
+
+                    {/* Inline progress bar */}
+                    <div className="w-28 h-1.5 bg-border/50 rounded-full overflow-hidden shrink-0">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{ width: `${pct}%`, backgroundColor: cfg.color }}
+                      />
+                    </div>
+
+                    {/* Time + category badge */}
+                    <span className="text-xs tabular-nums text-text-muted w-12 text-right shrink-0">
+                      {formatMinutes(entry.minutes)}
+                    </span>
+                    <span
+                      className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full border hidden sm:inline"
+                      style={{
+                        color: cfg.color,
+                        borderColor: cfg.color + '55',
+                        backgroundColor: cfg.color + '18',
+                      }}
+                    >
+                      {cfg.label}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Fade-out hint — only visible when there's overflow to scroll */}
+            {topDomains.length > 8 && (
+              <div
+                className="pointer-events-none absolute bottom-0 left-0 right-0 h-6 rounded-b"
+                style={{
+                  background:
+                    'linear-gradient(to bottom, transparent, var(--surface))',
+                }}
+              />
+            )}
           </div>
         )}
       </Card>
